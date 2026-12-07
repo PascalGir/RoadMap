@@ -14,7 +14,8 @@ export interface ToolbarProps {
   onGoTo(date: string): void;
   onToday(): void;
   onCalendar(): void;
-  onExportJson(): void;
+  onExport(): void;
+  onPrint(): void;
   onAnalyze(): void;
 }
 
@@ -94,7 +95,8 @@ export function Toolbar(p: ToolbarProps) {
       <div className="tb-group">
         <button onClick={p.onAnalyze}>Analyser un texte…</button>
         <button onClick={p.onCalendar}>Calendrier…</button>
-        <button onClick={p.onExportJson}>Exporter JSON</button>
+        <button onClick={p.onExport}>Exporter…</button>
+        <button onClick={p.onPrint}>Imprimer</button>
       </div>
     </div>
   );

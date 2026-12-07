@@ -12,6 +12,10 @@ export interface SceneSvgProps {
   interactive: boolean;
   onPointerDownShape?: (e: React.PointerEvent, id: ID, handle: Handle | 'body') => void;
   svgRef?: React.Ref<SVGSVGElement>;
+  /** Fond : couleur, 'transparent', ou celui du thème par défaut. */
+  background?: string;
+  /** Décalage horizontal (export : SVG imbriqué à droite de la colonne des libellés). */
+  x?: number;
 }
 
 const HANDLE_W = 8;
@@ -34,7 +38,7 @@ function milestonePath(shape: 'diamond' | 'flag' | 'star' | 'circle', x: number,
   }
 }
 
-export function SceneSvg({ scene, theme, selection, interactive, onPointerDownShape, svgRef }: SceneSvgProps) {
+export function SceneSvg({ scene, theme, selection, interactive, onPointerDownShape, svgRef, background, x: offsetX }: SceneSvgProps) {
   const sel = new Set(selection);
   const c = theme.colors;
   const down = (id: ID, h: Handle | 'body') => (e: React.PointerEvent) => {
@@ -213,7 +217,7 @@ export function SceneSvg({ scene, theme, selection, interactive, onPointerDownSh
   const sorted = order.flatMap(k => scene.shapes.filter(s => s.kind === k));
 
   return (
-    <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" width={scene.width} height={scene.height}
+    <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" x={offsetX} width={scene.width} height={scene.height}
       viewBox={`0 0 ${scene.width} ${scene.height}`} fontFamily={theme.font} style={{ display: 'block', userSelect: 'none' }}>
       <defs>
         <pattern id="rs-estimated" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -226,7 +230,7 @@ export function SceneSvg({ scene, theme, selection, interactive, onPointerDownSh
           <path d="M0,0 L8,4 L0,8 Z" fill={c.violated} />
         </marker>
       </defs>
-      <rect x={0} y={0} width={scene.width} height={scene.height} fill={c.background} />
+      {background !== 'transparent' && <rect x={0} y={0} width={scene.width} height={scene.height} fill={background ?? c.background} />}
       {sorted.map(render)}
     </svg>
   );

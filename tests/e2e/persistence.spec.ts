@@ -28,7 +28,9 @@ async function createProject(page: Page, name: string) {
 
 test('export, suppression puis import JSON : projet identique', async ({ page }) => {
   await createProject(page, 'Export');
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exporter JSON' }).click()]);
+  await page.getByRole('button', { name: 'Exporter…' }).click();
+  await page.getByLabel('JSON (sauvegarde du projet)').check();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog', { name: 'Exporter' }).getByRole('button', { name: 'Exporter' }).click()]);
   const file = await download.path();
   const exported = JSON.parse(readFileSync(file!, 'utf8'));
   expect(exported.format).toBe('roadmap-studio');

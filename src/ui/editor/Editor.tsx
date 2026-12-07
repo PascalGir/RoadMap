@@ -17,6 +17,7 @@ import { autoSnap, createTimeScale, fitToRange } from '../../view/timescale';
 import { displayRange, layoutFor, type LayoutArgs, type ViewName } from '../../view/viewLayout';
 import { SceneSvg } from '../../view/render/SceneSvg';
 import { CompareViews } from './CompareViews';
+import { ExportDialog } from './ExportDialog';
 import { ViewTabs } from './ViewTabs';
 
 export { displayRange };
@@ -62,6 +63,7 @@ export default function Editor() {
   const [extraDate, setExtraDate] = useState<ISODate | undefined>(undefined);
   const [leaveBlocked, setLeaveBlocked] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [pendingCommand, setPendingCommand] = useState<{ c: Command; count: number } | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -375,7 +377,8 @@ export default function Editor() {
         onGoTo={scrollToDate}
         onToday={() => scrollToDate(today)}
         onCalendar={() => setCalendarOpen(true)}
-        onExportJson={() => void exportJson()}
+        onExport={() => setExportOpen(true)}
+        onPrint={() => window.print()}
         onAnalyze={() => { void (async () => { await autosaver.current?.flush(); navigate(`/projet/${project.id}/analyser`); })(); }}
       />
       {message && <div className="editor-message" role="alert">{message} <button className="link" onClick={() => setMessage(null)} aria-label="Fermer le message">✕</button></div>}
@@ -453,6 +456,9 @@ export default function Editor() {
             </div>
           </div>
         </div>
+      )}
+      {exportOpen && baseLayout && (
+        <ExportDialog project={project} view={view} layout={baseLayout} theme={theme} exportJson={exportJson} onClose={() => setExportOpen(false)} />
       )}
       {compareOpen && (
         <CompareViews
