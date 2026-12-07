@@ -3,9 +3,11 @@ import Dashboard from './ui/dashboard/Dashboard';
 import NewProject from './ui/newproject/NewProject';
 import Editor from './ui/editor/Editor';
 import './styles.css';
+import { ErrorBoundary } from './ui/common/ErrorBoundary';
 
 export default function App() {
   return (
+    <ErrorBoundary>
     <HashRouter>
       <Routes>
         <Route path="/" element={<Dashboard />} />
@@ -13,5 +15,6 @@ export default function App() {
         <Route path="/projet/:id" element={<Editor />} />
       </Routes>
     </HashRouter>
+    </ErrorBoundary>
   );
 }
