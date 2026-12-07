@@ -70,8 +70,15 @@ export function analyzeText(raw: string, ctx: AnalyzerContext, cal: WorkCalendar
     return g;
   };
 
-  for (const seg of segment(text)) {
+  const segments = segment(text);
+  /** Groupe d'un titre de liste : les lignes de liste qui suivent y sont rattachées. */
+  let listGroup: Group | null = null;
+  const GENERIC_HEADINGS = new Set(['planning', 'calendrier', 'jalons', 'etapes', 'echeances', 'resume', 'contexte', 'objectifs', 'remarques', 'notes', 'actions', 'points ouverts', 'risques', 'participants', 'ordre du jour']);
+
+  for (let si = 0; si < segments.length; si++) {
+    const seg = segments[si];
     const s = seg.text;
+    if (!seg.isListItem) listGroup = null;
     const hits = findTemporal(s, year);
     for (const h of hits) if (h.yearExplicit && h.year) year = h.year;
     const info = analyzeSentence(s, hits);
@@ -85,6 +92,16 @@ export function analyzeText(raw: string, ctx: AnalyzerContext, cal: WorkCalendar
     const first = dated[0] ? dateValues(dated[0], s, text, seg.start) : null;
     const last = dated.length ? dateValues(dated[dated.length - 1], s, text, seg.start) : null;
     const missingYear = dated.some(h => !h.from && !h.relative);
+
+    // Titre suivi d'une liste (spec §7.2 : « ou en-tête de liste/titre ») → phase.
+    const nextIsList = segments[si + 1]?.isListItem === true;
+    const headingText = s.replace(/\s*:\s*$/, '').trim();
+    if (!seg.isListItem && nextIsList && hits.length === 0 && info.kind !== 'project' && info.kind !== 'milestone'
+      && headingText.split(/\s+/).length <= 8 && !GENERIC_HEADINGS.has(normalizeName(headingText))) {
+      const name = info.kind === 'phase' || info.kind === 'lot' ? (info.groupName ?? info.name ?? headingText) : headingText;
+      listGroup = groupFor(info.kind === 'lot' ? 'lot' : 'phase', name.charAt(0).toLocaleUpperCase('fr') + name.slice(1), sentenceRef);
+      if (!(info.kind === 'phase' || info.kind === 'lot') || info.name === info.groupName || !first) continue;
+    }
 
     if (info.kind === 'project') {
       if (first) {
@@ -100,8 +117,11 @@ export function analyzeText(raw: string, ctx: AnalyzerContext, cal: WorkCalendar
 
     let group: Group | null = null;
     if (info.kind === 'phase' || info.kind === 'lot') {
-      group = groupFor(info.kind, info.name, sentenceRef);
+      group = groupFor(info.kind, info.groupName ?? info.name, sentenceRef);
+      if (!seg.isListItem) listGroup = group;
       if (!first) continue; // un groupe sans date ne crée pas d'activité
+    } else if (seg.isListItem && listGroup) {
+      group = listGroup;
     }
 
     const isMilestone = info.kind === 'milestone';
@@ -119,7 +139,15 @@ export function analyzeText(raw: string, ctx: AnalyzerContext, cal: WorkCalendar
 
     const issues: Issue[] = [];
     const notes: string[] = [];
+    // Fin avant le début : on garde le premier repère, l'autre va en remarque (spec §7.3).
+    if (item.kind === 'activity' && first && last && lastDay(last.end) < first.start.date) {
+      item.end = { ...first.end };
+      notes.push(`Autre date trouvée : ${describe(last.end)}`);
+      issues.push({ kind: 'contradiction', message: `La date « ${describe(last.end)} » précède « ${describe(first.start)} » : seule la première est retenue.`, sourceRef: sentenceRef });
+    }
     const dv0 = first?.start ?? null;
+    const endInferred = item.kind === 'activity' && item.end?.origin === 'inferred' && dv0?.origin !== 'inferred';
+    if (endInferred) issues.push({ kind: 'inferred_year', message: `Année de fin déduite du contexte (${parts(item.end!.date).y}).`, sourceRef: item.end!.sourceRef });
     if (dv0?.origin === 'inferred') issues.push({ kind: 'inferred_year', message: `Année déduite du contexte (${parts(dv0.date).y}).`, sourceRef: dv0.sourceRef });
     if (isMilestone && dv0 && dv0.precision !== 'day' && dv0.precision !== 'month_part') {
       issues.push({ kind: 'imprecise_date', message: `Date imprécise (${dv0.sourceRef?.excerpt}) : le jalon est placé en fin de période.`, sourceRef: dv0.sourceRef });
@@ -138,7 +166,7 @@ export function analyzeText(raw: string, ctx: AnalyzerContext, cal: WorkCalendar
     }
     // Hors des bornes du projet.
     const lo = dv0?.date;
-    const hi = isMilestone ? (dv0 ? lastDay(dv0) : undefined) : last ? lastDay(last.end) : undefined;
+    const hi = isMilestone ? (dv0 ? lastDay(dv0) : undefined) : item.kind === 'activity' && item.end ? lastDay(item.end) : undefined;
     if ((ctx.projectStart && lo && lo < ctx.projectStart) || (ctx.projectEnd && hi && hi > ctx.projectEnd)) {
       issues.push({ kind: 'contradiction', message: 'Hors des dates de début et de fin du projet.', sourceRef: sentenceRef });
     }

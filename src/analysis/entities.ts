@@ -72,7 +72,7 @@ const OWNER_RES = [
   /@([\p{L}][\p{L}.-]*)/u,
 ];
 
-const URL_RE = /https?:\/\/[^\s<>"]+?(?=[.,;:!?)\]]*(?:\s|$))/gi;
+const URL_RE = /https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]]/gi;
 
 /** Positions où commence une formulation de dépendance. */
 const DEP_PATTERNS: { re: RegExp; relation: 'after' | 'before' }[] = [
@@ -99,23 +99,32 @@ export function analyzeSentence(s: string, hits: TemporalHit[]): SentenceInfo {
   const hitStarts = hits.map(h => h.start);
   const inHit = (i: number) => hits.some(h => i >= h.start && i < h.end);
 
+  // Délimiteur suivant pour chaque position (calcul linéaire, évite O(n²) sur les longues phrases).
+  const nextDelim: number[] = new Array(t.length + 1);
+  nextDelim[t.length] = t.length;
+  for (let i = t.length - 1; i >= 0; i--) nextDelim[i] = ',;:'.includes(t[i]) ? i : nextDelim[i + 1];
+  const sortedHitStarts = [...hitStarts].sort((a, b) => a - b);
+
   // Dépendances explicites.
   const depStarts: number[] = [];
+  const depOrder: number[] = [];
   for (const { re, relation } of DEP_PATTERNS) {
     re.lastIndex = 0;
     for (let m = re.exec(t); m; m = re.exec(t)) {
       if (inHit(m.index)) continue;
       const from = m.index + m[0].length;
       if (hits.some(h => h.start === from || (h.start <= from && h.end > from))) continue; // « avant fin mai » : repère temporel
-      const stops = [t.length, ...[',', ';', ':'].map(c => t.indexOf(c, from)).filter(i => i >= 0), ...hitStarts.filter(i => i > from)];
-      let target = t.slice(from, Math.min(...stops));
+      const nextHit = sortedHitStarts.find(i => i > from) ?? t.length;
+      let target = t.slice(from, Math.min(nextDelim[Math.min(from, t.length)], nextHit));
       target = target.replace(/\s+(?:termin[ée]e?s?|achev[ée]e?s?|r[ée]alis[ée]e?s?|livr[ée]e?s?|valid[ée]e?s?|fini(?:e|es|s)?)\s*$/iu, '').trim();
       if (!target || !/\p{L}/u.test(target)) continue;
+      if (/^que(?![\p{L}])|^qu'/iu.test(target)) continue; // « avant que … » n'est pas une dépendance
       info.dependencyHints.push({ relation, targetText: target });
       depStarts.push(m.index);
+      depOrder.push(from);
     }
   }
-  info.dependencyHints.sort((a, b) => t.indexOf(a.targetText) - t.indexOf(b.targetText));
+  info.dependencyHints = info.dependencyHints.map((h, i) => ({ h, at: depOrder[i] })).sort((a, b) => a.at - b.at).map(x => x.h);
 
   // Responsable.
   for (const re of OWNER_RES) {
@@ -170,6 +179,18 @@ export function analyzeSentence(s: string, hits: TemporalHit[]): SentenceInfo {
       return info;
     }
     info.kind = info.projectBound ? 'project' : 'none';
+    return info;
+  }
+
+  // « Lot 1 : Migration … », « Phase 2 - Réalisation … » : groupe numéroté + élément nommé par la suite.
+  const numbered = /^\s*(?:(?:le|la|une|un)\s+)?(lot|phase|[ée]tape|chantier)\s+(\d{1,2}|[A-Z])(?![\p{L}\p{N}])\s*(?:[:-]\s*)?/iu.exec(t);
+  if (numbered) {
+    const kw = strip(numbered[1]) === 'lot' ? 'lot' : 'phase';
+    info.kind = kw;
+    info.groupName = `${capitalize(numbered[1].toLowerCase())} ${numbered[2]}`;
+    const from = numbered[0].length;
+    const rest = cleanName(t.slice(from, cutFrom(from)));
+    info.name = rest || info.groupName;
     return info;
   }
 

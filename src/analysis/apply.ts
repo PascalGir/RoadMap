@@ -2,7 +2,7 @@
 import { wouldCreateCycle } from '../domain/dependencies';
 import {
   createId, lastDay, newActivity, newMilestone,
-  type Activity, type Group, type ID, type Item, type Milestone, type Project,
+  type Activity, type DateValue, type Group, type ID, type Item, type Milestone, type Project,
 } from '../domain/model';
 import { normalizeName } from './entities';
 import { PENDING_SOURCE, type AnalysisDraft, type DraftRow } from './types';
@@ -58,9 +58,11 @@ export function applyAnalysis(p0: Project, d0: AnalysisDraft, sourceText: string
       ...(r.notes.length ? { notes: r.notes.join(' · ') } : {}),
       ...(r.durationHint ? { durationHint: r.durationHint } : {}),
     };
+    // Jamais de plage inversée : une fin avant le début est ramenée au début.
+    const end = r.start && r.end && lastDay(r.end) < r.start.date ? { ...r.start } : r.end;
     const item: Item = r.kind === 'milestone'
       ? newMilestone({ ...base, date: r.date, major: r.major })
-      : newActivity({ ...base, start: r.start, end: r.end, ...(r.priority ? { priority: r.priority } : {}) });
+      : newActivity({ ...base, start: r.start, end, ...(r.priority ? { priority: r.priority } : {}) });
     usedIds.add(item.id);
     p.items.push(item);
     keyToId.set(r.key, item.id);
@@ -77,9 +79,9 @@ export function applyAnalysis(p0: Project, d0: AnalysisDraft, sourceText: string
   }
 
   if (!p.name.trim() && d.projectName.trim()) p.name = d.projectName.trim();
-  if (!p.startDate && d.projectStart) p.startDate = d.projectStart.date;
-  if (!p.endDate && d.projectEnd) p.endDate = lastDay(d.projectEnd);
-  if (p.startDate && p.endDate && p.endDate < p.startDate) delete p.endDate;
+  // Bornes : on ne remplit qu'un champ vide, et jamais au prix d'une incohérence ; rien n'est supprimé.
+  if (!p.startDate && d.projectStart && (!p.endDate || d.projectStart.date <= p.endDate)) p.startDate = d.projectStart.date;
+  if (!p.endDate && d.projectEnd && (!p.startDate || lastDay(d.projectEnd) >= p.startDate)) p.endDate = lastDay(d.projectEnd);
   p.updatedAt = now;
   return p;
 }
@@ -87,6 +89,14 @@ export function applyAnalysis(p0: Project, d0: AnalysisDraft, sourceText: string
 /** Fusion : ne remplit que les champs vides de l'élément existant ; ajoute liens et remarques. */
 function mergeInto(target: Item, r: DraftRow, phaseId?: ID, lotId?: ID) {
   const t = target;
+  // Valeurs du texte qui diffèrent de l'existant : conservées en remarque (spec §7.3).
+  const kept: string[] = [];
+  if (r.owner && t.owner && r.owner !== t.owner) kept.push(`resp. ${r.owner}`);
+  if (r.status && t.status && r.status !== t.status) kept.push(`statut ${r.status}`);
+  const fmt = (v: DateValue | null) => (v ? v.sourceRef?.excerpt || v.date : '');
+  if (target.kind === 'activity' && target.start && r.start && (target.start.date !== r.start.date || (target.end && r.end && lastDay(target.end) !== lastDay(r.end)))) kept.push(fmt(r.start));
+  if (target.kind === 'milestone' && target.date && r.date && lastDay(target.date) !== lastDay(r.date)) kept.push(fmt(r.date));
+  if (kept.length) t.notes = [t.notes, `Texte (non repris) : ${kept.join(', ')}`].filter(Boolean).join(' · ');
   if (isEmpty(t.owner) && r.owner) t.owner = r.owner;
   if (isEmpty(t.status) && r.status) t.status = r.status;
   if (target.kind === 'activity') {

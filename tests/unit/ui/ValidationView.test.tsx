@@ -72,3 +72,12 @@ it('grille vide', async () => {
   render(<Harness initial={toDraft(await localRuleAnalyzer.analyze('Bonjour à tous.', CTX))} text="Bonjour à tous." />);
   expect(screen.getByText('Aucun élément reconnu. Ajoutez des lignes ou modifiez le texte.')).toBeInTheDocument();
 });
+
+it('review C2 : une fin avant le début est refusée dans la grille', async () => {
+  await setup();
+  const f = within(row('Migration technique')).getByLabelText('Fin');
+  await userEvent.clear(f);
+  await userEvent.type(f, '15.01.2027{Enter}');
+  expect(f).toHaveAttribute('aria-invalid', 'true');
+  expect(last).toBeNull();
+});

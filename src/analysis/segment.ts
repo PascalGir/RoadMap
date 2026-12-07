@@ -5,18 +5,21 @@ const CHAR_MAP: Record<string, string> = {
   '’': "'", '‘': "'", 'ʼ': "'",
   '–': '-', '—': '-', '−': '-',
   '•': '-', '▪': '-', '◦': '-', '●': '-', '·': '-',
-  '\r': '\n',
+  '\r': '\n', '\u000b': '\n', '\u000c': '\n', '\u2028': '\n', '\u2029': '\n', '\u0085': '\n',
 };
 
 /** Remplace caractère pour caractère : la longueur (donc les positions) ne change pas. */
 export function normalizeText(t: string): string {
-  return t.replace(/[\u00a0\u202f\u2007\t\u2019\u2018\u02bc\u2013\u2014\u2212\u2022\u25aa\u25e6\u25cf\u00b7\r]/g, c => CHAR_MAP[c]);
+  // eslint-disable-next-line no-control-regex -- sauts de ligne \v et \f collés depuis Word
+  return t.replace(/[\u00a0\u202f\u2007\t\u2019\u2018\u02bc\u2013\u2014\u2212\u2022\u25aa\u25e6\u25cf\u00b7\r\u000b\u000c\u2028\u2029\u0085]/g, c => CHAR_MAP[c]);
 }
 
 export interface Segment { text: string; start: number; end: number; isListItem: boolean }
 
-const ABBREVIATIONS = new Set(['sem', 'resp', 'env', 'ex', 'cf', 'p', 'etc', 'n°', 'no', 'm', 'mme', 'st', 'av', 'apr', 'réf', 'ref']);
-const URL_RE = /https?:\/\/[^\s<>"]+?(?=[.,;:!?)\]]*(?:\s|$))/gi;
+const ABBREVIATIONS = new Set(['sem', 'resp', 'env', 'ex', 'cf', 'p', 'etc', 'n°', 'no', 'm', 'mme', 'st', 'av', 'apr', 'réf', 'ref',
+  'janv', 'févr', 'fevr', 'fév', 'fev', 'avr', 'juil', 'sept', 'oct', 'nov', 'déc', 'dec']);
+/** Sans retour arrière quadratique : la ponctuation finale est exclue par la dernière classe. */
+const URL_RE = /https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]]/gi;
 const BULLET_RE = /^(\s*)(?:[-*•▪◦]|\d{1,2}[.)])\s+/;
 
 function pushTrimmed(out: Segment[], line: string, offset: number, from: number, to: number, isListItem: boolean) {
@@ -46,7 +49,9 @@ export function segment(t: string): Segment[] {
       const next = line[i + 1];
       if (ch === '.') {
         if (/\d/.test(line[i - 1] ?? '') && /\d/.test(next ?? '')) continue;
-        const word = /([\p{L}°]+)$/u.exec(line.slice(from, i))?.[1]?.toLowerCase();
+        let j = i - 1;
+        while (j >= from && /[\p{L}°]/u.test(line[j])) j--;
+        const word = j < i - 1 ? line.slice(j + 1, i).toLowerCase() : undefined;
         if (word && ABBREVIATIONS.has(word)) continue;
         if (next !== undefined && !/\s/.test(next)) continue;
       }

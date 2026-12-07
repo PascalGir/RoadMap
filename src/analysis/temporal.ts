@@ -62,7 +62,13 @@ interface Raw {
   relative?: { workingDays: number; label: string };
 }
 
-type Matcher = { re: RegExp; make(m: RegExpExecArray): Omit<Raw, 'start' | 'end'> | null };
+type Matcher = { re: RegExp; make(m: RegExpExecArray, s: string): Omit<Raw, 'start' | 'end'> | null };
+
+/** Un code court (S3, T2, Q1…) n'est une date qu'avec un mot de contexte, en début de texte ou suivi d'une année. */
+const SHORT_CODE_CONTEXT = /(?:^|[:(-]\s*|(?:en|au|aux|dès|des|pour|du|de|d'|le|la|à|a|fin|début|debut|mi|courant|vers|jusqu'en|jusqu'au)\s+)$/iu;
+function shortCodeOk(m: RegExpExecArray, s: string, yearGroup: number): boolean {
+  return !!m[yearGroup] || SHORT_CODE_CONTEXT.test(s.slice(Math.max(0, m.index - 20), m.index));
+}
 
 const monthSpan = (m1: number, m2: number) => (y: number): [ISODate, ISODate] => [makeDate(y, m1, 1), makeDate(y, m2 + 1, 0)];
 
@@ -98,8 +104,18 @@ const MATCHERS: Matcher[] = [
       const d1 = Number(m[1]), d2 = Number(m[3]);
       return {
         precision: 'day', year: m[5] ? Number(m[5]) : null,
-        build: y => { const a = validDay(y, m1, d1), b = validDay(y, m2, d2); return a && b ? [a, b] : null; },
+        build: y => { const a = validDay(m2 < m1 ? y - 1 : y, m1, d1), b = validDay(y, m2, d2); return a && b ? [a, b] : null; },
       };
+    },
+  },
+  // 3-14 mai 2027, les 3 et 4 mai 2027
+  {
+    re: new RegExp(`${B}(?:(?:les|du)\\s+)?(\\d{1,2})(?:er)?\\s*(?:-|et|à|au)\\s*(\\d{1,2})(?:er)?\\s+${MONTH}(?:\\s+${YEAR})?${E}`, 'giu'),
+    make(m) {
+      const mo = monthIndex(m[3]);
+      const d1 = Number(m[1]), d2 = Number(m[2]);
+      if (d2 < d1) return null;
+      return { precision: 'day', year: m[4] ? Number(m[4]) : null, build: y => { const a = validDay(y, mo, d1), b = validDay(y, mo, d2); return a && b ? [a, b] : null; } };
     },
   },
   // 15.04.2027, 15/04/2027
@@ -154,11 +170,12 @@ const MATCHERS: Matcher[] = [
   },
   // de février à mars / entre février et avril / en février et mars
   {
-    re: new RegExp(`${B}(?:(?:de|d'|entre|en|durant|pendant|courant)\\s+)?${MONTH}(?:\\s+${YEAR})?\\s+(?:à|a|et|jusqu'à|jusqu'en|-)\\s+(?:fin\\s+)?${MONTH}(?:\\s+${YEAR})?${E}`, 'giu'),
+    re: new RegExp(`${B}(?:(?:de|d'|entre|en|durant|pendant|courant)\\s+)?${MONTH}(?:\\s+${YEAR})?(?:\\s*-\\s*|\\s+(?:à|a|et|jusqu'à|jusqu'en)\\s+)(?:fin\\s+)?${MONTH}(?:\\s+${YEAR})?${E}`, 'giu'),
     make(m) {
       const m1 = monthIndex(m[1]), m2 = monthIndex(m[3]);
-      const y2 = m[4] ? Number(m[4]) : m[2] ? Number(m[2]) : null;
       const y1Explicit = m[2] ? Number(m[2]) : null;
+      // « de novembre 2027 à février » : la fin tombe l'année suivante.
+      const y2 = m[4] ? Number(m[4]) : y1Explicit !== null ? (m2 < m1 ? y1Explicit + 1 : y1Explicit) : null;
       return {
         precision: 'month', year: y2,
         build: y => {
@@ -171,7 +188,7 @@ const MATCHERS: Matcher[] = [
   // T2 2027, Q2
   {
     re: new RegExp(`${B}[TQ]([1-4])(?:\\s+${YEAR})?${E}`, 'gu'),
-    make(m) { const q = Number(m[1]); return { precision: 'quarter', year: m[2] ? Number(m[2]) : null, build: monthSpan(3 * q - 2, 3 * q) }; },
+    make(m, s) { if (!shortCodeOk(m, s, 2)) return null; const q = Number(m[1]); return { precision: 'quarter', year: m[2] ? Number(m[2]) : null, build: monthSpan(3 * q - 2, 3 * q) }; },
   },
   // 2e trimestre 2027, premier trimestre
   {
@@ -181,7 +198,7 @@ const MATCHERS: Matcher[] = [
   // S1 2027 (semestre)
   {
     re: new RegExp(`${B}S([12])(?:\\s+${YEAR})?${E}`, 'gu'),
-    make(m) { const s = Number(m[1]); return { precision: 'semester', year: m[2] ? Number(m[2]) : null, build: monthSpan(6 * s - 5, 6 * s) }; },
+    make(m, str) { if (!shortCodeOk(m, str, 2)) return null; const s = Number(m[1]); return { precision: 'semester', year: m[2] ? Number(m[2]) : null, build: monthSpan(6 * s - 5, 6 * s) }; },
   },
   // premier semestre 2027
   {
@@ -191,10 +208,10 @@ const MATCHERS: Matcher[] = [
   // semaine 14, sem. 14, S14, KW14
   {
     re: new RegExp(`${B}(?:semaine|sem\\.?|S|KW)\\s*(\\d{1,2})(?:\\s+${YEAR})?${E}`, 'giu'),
-    make(m) {
+    make(m, s) {
       const w = Number(m[1]);
       if (w < 1 || w > 53) return null;
-      if (/^s\d/i.test(m[0]) && w < 3) return null;
+      if (/^s\d/i.test(m[0]) && (w < 3 || !shortCodeOk(m, s, 2))) return null;
       return { precision: 'week', year: m[2] ? Number(m[2]) : null, build: y => { const s = isoWeekStart(y, w); return [s, addDays(s, 6)]; } };
     },
   },
@@ -223,18 +240,20 @@ export function findTemporal(s: string, defaultYear: number | null): TemporalHit
     for (let m = re.exec(s); m; m = re.exec(s)) {
       const start = m.index, end = m.index + m[0].length;
       if (covered.slice(start, end).some(Boolean)) continue;
-      const r = make(m);
+      const r = make(m, s);
       if (!r) continue;
       for (let i = start; i < end; i++) covered[i] = true;
       raws.push({ ...r, start, end });
     }
   }
   raws.sort((a, b) => a.start - b.start);
-  let year = defaultYear;
-  return raws.map(r => {
+  let prevExplicit: number | null = null;
+  return raws.map((r, i) => {
     const explicit = r.year !== null;
-    if (explicit) year = r.year;
-    const used = explicit ? r.year : year;
+    if (explicit) prevExplicit = r.year;
+    // Année manquante : celle écrite plus tôt dans la phrase, sinon plus loin, sinon le contexte.
+    const nextExplicit = raws.slice(i + 1).find(x => x.year !== null && !x.relative)?.year ?? null;
+    const used = explicit ? r.year : prevExplicit ?? nextExplicit ?? defaultYear;
     const span = r.build && used !== null ? r.build(used) : null;
     const hit: TemporalHit = {
       start: r.start, end: r.end, text: s.slice(r.start, r.end),

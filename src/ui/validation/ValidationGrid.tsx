@@ -12,7 +12,7 @@ const ISSUE_ICON: Record<string, string> = {
   missing_date: '∅', imprecise_date: '≈', inferred_year: '⟳', ambiguous: '?', contradiction: '≠', unresolved_reference: '↗', possible_duplicate: '⧉',
 };
 
-function DateCell({ label, value, onCommit, end }: { label: string; value: DateValue | null; onCommit(d: DateValue | null): void; end?: boolean }) {
+function DateCell({ label, value, onCommit, end, accept }: { label: string; value: DateValue | null; onCommit(d: DateValue | null): void; end?: boolean; accept?: (d: string) => boolean }) {
   const shown = value ? formatFr(end ? lastDay(value) : value.date) : '';
   const [local, setLocal] = useState(shown);
   const [invalid, setInvalid] = useState(false);
@@ -21,7 +21,7 @@ function DateCell({ label, value, onCommit, end }: { label: string; value: DateV
     if (local === shown) return;
     if (!local.trim()) { setInvalid(false); onCommit(null); return; }
     const d = parseFr(local);
-    if (!d) { setInvalid(true); return; }
+    if (!d || (accept && !accept(d))) { setInvalid(true); return; }
     setInvalid(false);
     onCommit(userDate(value, d));
   };
@@ -117,10 +117,10 @@ export function ValidationGrid({ draft, onChange, existing, onHover, hovered }: 
                     <td>
                       {!isGroup && (r.kind === 'milestone'
                         ? <DateCell label="Date" value={r.date} end onCommit={d => onChange(updateRow(draft, r.key, { date: d }))} />
-                        : <DateCell label="Début" value={r.start} onCommit={d => onChange(updateRow(draft, r.key, { start: d }))} />)}
+                        : <DateCell label="Début" value={r.start} accept={d => !r.end || d <= lastDay(r.end)} onCommit={d => onChange(updateRow(draft, r.key, { start: d }))} />)}
                     </td>
                     <td>
-                      {r.kind === 'activity' && <DateCell label="Fin" value={r.end} end onCommit={d => onChange(updateRow(draft, r.key, { end: d }))} />}
+                      {r.kind === 'activity' && <DateCell label="Fin" value={r.end} end accept={d => !r.start || d >= r.start.date} onCommit={d => onChange(updateRow(draft, r.key, { end: d }))} />}
                     </td>
                     <td className="muted small">{dv ? PRECISION_LABEL[dv.precision] : ''}</td>
                     <td>
