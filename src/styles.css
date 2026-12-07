@@ -100,3 +100,27 @@ button.link { border: 0; background: none; padding: 0 4px; color: var(--c-muted)
 .st-right { margin-left: auto; }
 .modal.wide { width: min(640px, 94vw); }
 fieldset.days { border: 1px solid var(--c-border); border-radius: var(--radius); display: flex; flex-wrap: wrap; gap: 4px 14px; }
+/* Validation de l'analyse */
+.validation { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.validation-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.summary { font-weight: 600; margin: 0; }
+.validation-body { display: grid; grid-template-columns: minmax(260px, 1fr) 3fr; gap: 12px; align-items: start; }
+.source-text { white-space: pre-wrap; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius); padding: 10px 12px; font: inherit; font-size: .88rem; max-height: 70vh; overflow: auto; margin: 0; }
+.source-text mark { background: #ffe58a; padding: 0 1px; border-radius: 2px; }
+.vgrid { min-width: 0; }
+.vgrid-actions { display: flex; gap: 6px; margin-bottom: 6px; }
+.vgrid-scroll { overflow: auto; max-height: 70vh; border: 1px solid var(--c-border); border-radius: var(--radius); background: var(--c-surface); }
+.vgrid table { border-collapse: collapse; width: 100%; font-size: .84rem; }
+.vgrid th { position: sticky; top: 0; background: #f3f5f8; text-align: left; font-weight: 600; padding: 6px; border-bottom: 1px solid var(--c-border); white-space: nowrap; z-index: 1; }
+.vgrid td { padding: 4px 6px; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+.vgrid tr.is-hover td { background: #fff8db; }
+.vgrid tr.is-group td { background: #eef2f7; }
+.vgrid input, .vgrid select { font-size: .84rem; padding: 3px 5px; max-width: 170px; }
+.vgrid .cell-date { width: 96px; }
+.issues { display: flex; flex-direction: column; gap: 2px; min-width: 200px; }
+.issue { color: #8a5300; font-size: .78rem; }
+.issue-contradiction, .issue-unresolved_reference { color: var(--c-danger); }
+.issue-possible_duplicate { color: var(--c-accent-2); }
+.note { color: var(--c-muted); font-size: .78rem; font-style: italic; }
+.source-input { width: 100%; min-height: 220px; font: inherit; }
+@media (max-width: 1100px) { .validation-body { grid-template-columns: 1fr; } }
