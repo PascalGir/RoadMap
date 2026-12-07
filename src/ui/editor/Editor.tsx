@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { createWorkCalendar } from '../../domain/calendar';
-import { addDays, addUnits, endOfUnit, maxISO, minISO, startOfUnit, todayISO, type ISODate } from '../../domain/dates';
+import { addDays, maxISO, minISO, todayISO, type ISODate } from '../../domain/dates';
 import { itemBounds, violatedDependencies } from '../../domain/dependencies';
 import { moveMilestone, nonWorkingWarning, placeUndated } from '../../domain/edit';
 import {
@@ -15,6 +15,9 @@ import { useProjectStore } from '../../state/store';
 import { layoutGantt } from '../../view/gantt/layoutGantt';
 import { getTheme } from '../../view/themes';
 import { autoSnap, createTimeScale, fitToRange } from '../../view/timescale';
+import { displayRange } from '../../view/viewLayout';
+
+export { displayRange };
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { CalendarDialog } from './CalendarDialog';
 import { DependenciesSection } from './DependenciesSection';
@@ -26,26 +29,6 @@ import { Toolbar } from './Toolbar';
 import { UnplannedTray } from './UnplannedTray';
 
 const SNAPSHOT_EVERY_MS = 10 * 60 * 1000;
-
-/** Plage affichée : éléments datés + bornes du projet + aujourd'hui, avec marges. */
-export function displayRange(p: Project, today: ISODate, extra?: ISODate): { start: ISODate; end: ISODate } {
-  let lo: ISODate | null = null;
-  let hi: ISODate | null = null;
-  const take = (d?: ISODate | null) => {
-    if (!d) return;
-    lo = lo ? minISO(lo, d) : d;
-    hi = hi ? maxISO(hi, d) : d;
-  };
-  for (const it of p.items) {
-    const b = itemBounds(it);
-    if (b) { take(b.start); take(b.end); }
-    if (it.kind === 'milestone' && it.date?.date) take(it.date.date);
-  }
-  take(p.startDate); take(p.endDate); take(today); take(extra);
-  const start = startOfUnit(addUnits(lo ?? today, 'month', -1), 'month');
-  const end = endOfUnit(addUnits(hi ?? today, 'month', 3), 'month');
-  return { start, end };
-}
 
 function isTyping(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
