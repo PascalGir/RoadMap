@@ -32,6 +32,8 @@ const common = {
   comments: z.array(CommentSchema),
   order: z.number(),
   sourceRef: SourceRefSchema.optional(),
+  notes: z.string().optional(),
+  durationHint: z.number().int().min(1).max(10_000).optional(),
 };
 
 const ActivitySchema = z.object({

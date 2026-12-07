@@ -1,0 +1,3 @@
+export const A1 = 'Le projet de migration débute en janvier 2027. La phase de préparation se déroule durant le mois de janvier. La migration technique est prévue en février et mars. Les tests de non-régression auront lieu en avril. Un jalon de validation métier est prévu fin avril. La mise en production est planifiée en mai 2027. Le suivi post-production se poursuivra pendant deux semaines.';
+export const A2 = 'Le projet SAGA 25.4 comprend une phase de préparation en janvier 2027. Les développements PIC sont prévus en février et mars. Les tests de non-régression auront lieu en avril. La validation métier est attendue fin avril. La mise en production est prévue en mai 2027.';
+export const CTX = { today: '2026-12-07' };

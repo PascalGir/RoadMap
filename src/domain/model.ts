@@ -47,6 +47,10 @@ export interface Activity {
   links: Link[]; comments: Comment[];
   order: number;
   sourceRef?: SourceRef;
+  /** Remarques issues de l'analyse du texte (lecture seule dans l'interface). */
+  notes?: string;
+  /** Durée lue dans le texte, en jours ouvrés (utilisée quand on planifie l'élément). */
+  durationHint?: number;
 }
 
 export type MilestoneShape = 'diamond' | 'flag' | 'star' | 'circle';
@@ -63,6 +67,8 @@ export interface Milestone {
   links: Link[]; comments: Comment[];
   order: number;
   sourceRef?: SourceRef;
+  notes?: string;
+  durationHint?: number;
 }
 
 export type Item = Activity | Milestone;
