@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/main.tsx","./src/ui/dashboard/Dashboard.tsx","./src/ui/editor/Editor.tsx","./src/ui/newproject/NewProject.tsx","./tests/e2e/smoke.spec.ts","./tests/unit/App.test.tsx","./vite.config.ts","./vitest.setup.ts","./playwright.config.ts"],"version":"5.9.3"}
