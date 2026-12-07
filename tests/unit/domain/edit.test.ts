@@ -37,7 +37,8 @@ it('calage : début sur samedi → lundi ; fin sur lundi de Pâques → jeudi pr
   expect(snapDate('2027-03-29', 'day', 'end', cal)).toBe('2027-03-25');
   expect(snapDate('2027-03-29', 'off', 'end', cal)).toBe('2027-03-29');
   expect(snapDate('2027-04-14', 'week', 'start', cal)).toBe('2027-04-12');
-  expect(snapDate('2027-04-14', 'month', 'end', cal)).toBe('2027-04-30');
+  expect(snapDate('2027-04-14', 'month', 'end', cal)).toBe('2027-03-31');
+  expect(snapDate('2027-04-20', 'month', 'end', cal)).toBe('2027-04-30');
 });
 
 it('redimensionnement refusé sous 1 jour ouvré', () => {

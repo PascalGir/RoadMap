@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import type { WorkCalendar } from '../../domain/calendar';
+import { MAX_DURATION_DAYS, type WorkCalendar } from '../../domain/calendar';
 import { formatFr, parseFr } from '../../domain/dates';
 import { itemBounds, violatedDependencies } from '../../domain/dependencies';
 import { durationOf, nonWorkingWarning, setDuration } from '../../domain/edit';
@@ -248,6 +248,7 @@ function ItemPanel(props: PropertiesPanelProps & { item: Item }) {
                 const n = Number(v);
                 if (!item.start) return "Saisissez d'abord une date de début.";
                 if (!Number.isInteger(n) || n < 1) return 'La durée doit être un nombre entier de jours ouvrés (au moins 1).';
+                if (n > MAX_DURATION_DAYS) return 'La durée doit être d’au plus 10 000 jours ouvrés.';
                 return run(cmd.replaceItem(setDuration(item, n, cal)));
               }}
             />

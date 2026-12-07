@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { createWorkCalendar } from '../../domain/calendar';
 import { addDays, addUnits, endOfUnit, maxISO, minISO, startOfUnit, todayISO, type ISODate } from '../../domain/dates';
 import { itemBounds, violatedDependencies } from '../../domain/dependencies';
@@ -75,8 +75,10 @@ export default function Editor() {
   const [pendingDelete, setPendingDelete] = useState<ID[] | null>(null);
   const [scrollRequest, setScrollRequest] = useState<{ x: number; seq: number } | null>(null);
   const [extraDate, setExtraDate] = useState<ISODate | undefined>(undefined);
+  const [leaveBlocked, setLeaveBlocked] = useState(false);
+  const navigate = useNavigate();
 
-  const autosaver = useRef<Autosaver | null>(null);
+  const autosaver = useRef<Autosaver<Project> | null>(null);
   const savedStamp = useRef<string | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -109,9 +111,7 @@ export default function Editor() {
   // Sauvegarde automatique.
   useEffect(() => {
     if (status !== 'ready') return;
-    const a = createAutosaver(async () => {
-      const p = store().project;
-      if (!p) return;
+    const a = createAutosaver<Project>(async p => {
       await repo.saveProject(p, savedStamp.current);
       savedStamp.current = p.updatedAt;
     });
@@ -140,9 +140,22 @@ export default function Editor() {
 
   useEffect(() => () => store().close(), [store]);
 
+  // Avertir avant de quitter tant que tout n'est pas enregistré (spec : aucune perte de données).
   useEffect(() => {
-    if (status === 'ready' && revision > 0) autosaver.current?.schedule();
-  }, [revision, status]);
+    if (saveState === 'saved') return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      void autosaver.current?.flush();
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [saveState]);
+
+  useEffect(() => {
+    const p = store().project;
+    if (status === 'ready' && revision > 0 && p) autosaver.current?.schedule(p);
+  }, [revision, status, store]);
 
   const setSettings = useCallback((s: ViewSettings) => {
     setSettingsState(s);
@@ -331,7 +344,11 @@ export default function Editor() {
   return (
     <div className="editor">
       <header className="editor-head">
-        <Link to="/" onClick={() => void autosaver.current?.flush()}>← Mes projets</Link>
+        <Link to="/" onClick={e => {
+          const st = autosaver.current?.state();
+          if (st === 'error' || st === 'conflict') { e.preventDefault(); setLeaveBlocked(true); return; }
+          void autosaver.current?.flush();
+        }}>← Mes projets</Link>
         <h1 title={project.name}>{project.name}</h1>
         <nav className="view-tabs" aria-label="Vues"><button className="active" aria-current="page">Gantt</button></nav>
       </header>
@@ -395,6 +412,19 @@ export default function Editor() {
         onReload={() => window.location.reload()}
       />
       {calendarOpen && <CalendarDialog project={project} run={run} onClose={() => setCalendarOpen(false)} />}
+      {leaveBlocked && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setLeaveBlocked(false)}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label="Modifications non enregistrées" onClick={e => e.stopPropagation()}>
+            <h2>Modifications non enregistrées</h2>
+            <p>Vos dernières modifications n'ont pas été enregistrées dans ce navigateur. Exportez une copie de secours avant de quitter, sinon elles seront perdues.</p>
+            <div className="modal-actions">
+              <button onClick={() => setLeaveBlocked(false)}>Rester</button>
+              <button className="primary" onClick={rescue}>Exporter une copie de secours</button>
+              <button className="danger" onClick={() => { setLeaveBlocked(false); navigate('/'); }}>Quitter sans enregistrer</button>
+            </div>
+          </div>
+        </div>
+      )}
       {pendingDelete && (
         <ConfirmDialog
           title="Supprimer ?"

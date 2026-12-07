@@ -16,6 +16,7 @@ export function CommitField(props: {
   const [local, setLocal] = useState(props.value);
   const [error, setError] = useState<string | null>(null);
   const focused = useRef(false);
+  const cancelled = useRef(false);
 
   useEffect(() => {
     if (!focused.current) {
@@ -25,6 +26,12 @@ export function CommitField(props: {
   }, [props.value]);
 
   const commit = () => {
+    if (cancelled.current) {
+      cancelled.current = false;
+      setLocal(props.value);
+      setError(null);
+      return;
+    }
     if (local === props.value) {
       setError(null);
       return;
@@ -55,7 +62,7 @@ export function CommitField(props: {
           inputMode={props.inputMode}
           onKeyDown={e => {
             if (e.key === 'Enter') { e.preventDefault(); commit(); }
-            if (e.key === 'Escape') { setLocal(props.value); setError(null); (e.target as HTMLInputElement).blur(); }
+            if (e.key === 'Escape') { cancelled.current = true; setLocal(props.value); setError(null); (e.target as HTMLInputElement).blur(); }
           }}
         />
       )}

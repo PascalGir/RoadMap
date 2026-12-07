@@ -6,7 +6,7 @@
  * - sinon la durée en jours ouvrés est conservée.
  */
 import type { WorkCalendar } from './calendar';
-import { addUnits, endOfUnit, startOfUnit, diffDays, type ISODate } from './dates';
+import { addDays, addUnits, endOfUnit, startOfUnit, diffDays, type ISODate } from './dates';
 import { lastDay, type Activity, type DateValue, type Item, type Milestone } from './model';
 
 export type SnapUnit = 'day' | 'week' | 'month' | 'off';
@@ -27,14 +27,32 @@ export function durationOf(a: Activity, cal: WorkCalendar): number | null {
   return s ? cal.workingDaysBetween(s.start, s.end) : null;
 }
 
+function unitSpanDays(unit: 'week' | 'month', from: ISODate): ISODate {
+  return unit === 'week' ? addDays(from, 7) : addUnits(from, 'month', 1);
+}
+
+/** Début d'unité le plus proche (le précédent en cas d'égalité). */
+export function nearestUnitStart(d: ISODate, unit: 'week' | 'month'): ISODate {
+  const s = startOfUnit(d, unit);
+  const n = unitSpanDays(unit, s);
+  return diffDays(s, d) <= diffDays(d, n) ? s : n;
+}
+
+/** Fin d'unité la plus proche (la précédente en cas d'égalité). */
+export function nearestUnitEnd(d: ISODate, unit: 'week' | 'month'): ISODate {
+  const e = endOfUnit(d, unit);
+  const prev = addDays(startOfUnit(d, unit), -1);
+  return diffDays(prev, d) <= diffDays(d, e) ? prev : e;
+}
+
 export function snapDate(d: ISODate, snap: SnapUnit, edge: 'start' | 'end' | 'point', cal: WorkCalendar): ISODate {
   if (snap === 'off') return d;
   if (snap === 'day') {
     return edge === 'start' ? cal.nextWorkingDay(d) : edge === 'end' ? cal.prevWorkingDay(d) : cal.nearestWorkingDay(d);
   }
-  if (edge === 'start') return cal.nextWorkingDay(startOfUnit(d, snap));
-  if (edge === 'end') return cal.prevWorkingDay(endOfUnit(d, snap));
-  return cal.nearestWorkingDay(startOfUnit(d, snap));
+  if (edge === 'start') return cal.nextWorkingDay(nearestUnitStart(d, snap));
+  if (edge === 'end') return cal.prevWorkingDay(nearestUnitEnd(d, snap));
+  return cal.nearestWorkingDay(nearestUnitStart(d, snap));
 }
 
 function asUserDay(prev: DateValue | null, date: ISODate): DateValue {
@@ -70,7 +88,7 @@ function countUnits(from: ISODate, to: ISODate, unit: 'week' | 'month'): number 
 export function moveActivity(a: Activity, newStart: ISODate, cal: WorkCalendar, snap: SnapUnit): Activity {
   if (!a.start || !a.end) return a;
   if ((snap === 'week' || snap === 'month') && a.start.precision === snap && a.end.precision === snap) {
-    const target = startOfUnit(newStart, snap);
+    const target = nearestUnitStart(newStart, snap);
     const k = countUnits(a.start.date, a.end.date, snap);
     return {
       ...a,
@@ -105,7 +123,8 @@ export function placeUndated(a: Activity, start: ISODate, days: number, cal: Wor
 
 export function moveMilestone(m: Milestone, date: ISODate, cal: WorkCalendar, snap: SnapUnit): Milestone {
   if (m.date && (snap === 'week' || snap === 'month') && m.date.precision === snap) {
-    return { ...m, date: asUserPeriod(m.date, startOfUnit(date, snap), snap) };
+    // Le marqueur est dessiné en fin de période : on retient la fin d'unité la plus proche.
+    return { ...m, date: asUserPeriod(m.date, startOfUnit(nearestUnitEnd(date, snap), snap), snap) };
   }
   return { ...m, date: asUserDay(m.date, snapDate(date, snap, 'point', cal)) };
 }

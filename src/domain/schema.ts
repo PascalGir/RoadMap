@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { isISODate } from './dates';
 import { wouldCreateCycle } from './dependencies';
-import { isSafeUrl, lastDay, type Project } from './model';
+import { isSafeUrl, lastDay, type Project, type ViewSettings } from './model';
 
 const isoDate = z.string().refine(isISODate, { message: 'date invalide (attendu AAAA-MM-JJ)' });
 const id = z.string().min(1);
@@ -128,4 +128,21 @@ export function parseProject(raw: unknown): { ok: true; project: Project } | { o
   const project = r.data as Project;
   const errors = checkIntegrity(project);
   return errors.length ? { ok: false, errors } : { ok: true, project };
+}
+
+export const ViewSettingsSchema = z.object({
+  theme: z.enum(['corporate', 'modern']),
+  scale: z.enum(['day', 'week', 'month', 'quarter', 'semester', 'year']),
+  zoom: z.number().finite().min(0.25).max(4),
+  scrollDate: isoDate.optional(),
+  groupBy: z.enum(['phase', 'lot', 'none']),
+  visibleFields: z.object({ owner: z.boolean(), status: z.boolean(), dates: z.boolean(), links: z.boolean() }),
+  snap: z.enum(['auto', 'day', 'week', 'month', 'off']),
+  primaryColor: z.string().optional(),
+});
+
+/** Réglages d'affichage valides, ou null. */
+export function parseViewSettings(raw: unknown): ViewSettings | null {
+  const r = ViewSettingsSchema.safeParse(raw);
+  return r.success ? (r.data as ViewSettings) : null;
 }

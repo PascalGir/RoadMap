@@ -1,5 +1,8 @@
 import { addDays, dayOfWeek, diffDays, makeDate, parts, type ISODate } from './dates';
 
+/** Durée maximale acceptée (jours ouvrés) : évite de figer l'onglet sur une saisie démesurée. */
+export const MAX_DURATION_DAYS = 10_000;
+
 export interface CalendarConfig {
   weekendDays: number[];
   holidaySet: 'vd' | 'none';
@@ -113,7 +116,8 @@ export function createWorkCalendar(cfg: CalendarConfig): WorkCalendar {
     endForDuration(start, days) {
       let x = step(start, 1);
       let count = 1;
-      while (count < Math.max(1, days)) {
+      const target = Math.min(MAX_DURATION_DAYS, Math.max(1, days));
+      while (count < target) {
         x = step(addDays(x, 1), 1);
         count++;
       }

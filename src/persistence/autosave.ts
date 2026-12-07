@@ -2,8 +2,9 @@ import { ConflictError } from './db';
 
 export type SaveState = 'saved' | 'dirty' | 'saving' | 'error' | 'conflict';
 
-export interface Autosaver {
-  schedule(): void;
+export interface Autosaver<T = void> {
+  /** Mémorise la valeur à enregistrer (la plus récente l'emporte). */
+  schedule(value?: T): void;
   flush(): Promise<void>;
   state(): SaveState;
   lastError(): string | null;
@@ -11,8 +12,13 @@ export interface Autosaver {
   dispose(): void;
 }
 
-/** Enregistre delayMs après la dernière modification (spec §5.6 : 800 ms). */
-export function createAutosaver(save: () => Promise<void>, delayMs = 800): Autosaver {
+/**
+ * Enregistre delayMs après la dernière modification (spec §5.6 : 800 ms).
+ * La valeur est capturée au moment de schedule() : un enregistrement en cours ou la fermeture
+ * de l'éditeur ne peuvent pas faire perdre la dernière version.
+ */
+export function createAutosaver<T = void>(save: (value: T) => Promise<void>, delayMs = 800): Autosaver<T> {
+  let latest: T;
   let state: SaveState = 'saved';
   let error: string | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -32,10 +38,11 @@ export function createAutosaver(save: () => Promise<void>, delayMs = 800): Autos
     }
     if (!pending || state === 'conflict') return;
     pending = false;
+    const value = latest;
     setState('saving');
     running = (async () => {
       try {
-        await save();
+        await save(value);
         error = null;
         setState(pending ? 'dirty' : 'saved');
       } catch (e) {
@@ -49,7 +56,8 @@ export function createAutosaver(save: () => Promise<void>, delayMs = 800): Autos
   };
 
   return {
-    schedule() {
+    schedule(value?: T) {
+      latest = value as T;
       pending = true;
       if (state !== 'conflict') setState('dirty');
       if (timer) clearTimeout(timer);

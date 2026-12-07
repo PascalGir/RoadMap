@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { defaultViewSettings, type ID, type ISODate, type Project, type ViewKind, type ViewSettings } from '../domain/model';
+import { parseViewSettings } from '../domain/schema';
 
 export const MAX_SNAPSHOTS = 10;
 
@@ -124,7 +125,10 @@ export const repo = {
   getSnapshot: (id: number) => guard(async () => (await (await db()).get('snapshots', id))?.project ?? null),
 
   getViewSettings: (projectId: ID, roadmapId: ID, view: ViewKind) =>
-    guard(async () => ({ ...defaultViewSettings(), ...((await (await db()).get('settings', settingsKey(projectId, roadmapId, view))) ?? {}) })),
+    guard(async () => {
+      const stored = await (await db()).get('settings', settingsKey(projectId, roadmapId, view));
+      return parseViewSettings({ ...defaultViewSettings(), ...(stored ?? {}) }) ?? defaultViewSettings();
+    }),
 
   setViewSettings: (projectId: ID, roadmapId: ID, view: ViewKind, s: ViewSettings) =>
     guard(async () => { await (await db()).put('settings', s, settingsKey(projectId, roadmapId, view)); }),
@@ -143,7 +147,7 @@ export const repo = {
   putAllViewSettings: (projectId: ID, settings: Record<string, ViewSettings>) =>
     guard(async () => {
       const d = await db();
-      for (const [k, v] of Object.entries(settings)) await d.put('settings', v, `${projectId}|${k}`);
+      for (const [k, v] of Object.entries(settings)) if (parseViewSettings(v)) await d.put('settings', v, `${projectId}|${k}`);
     }),
 
   requestPersistence: async (): Promise<boolean> => {

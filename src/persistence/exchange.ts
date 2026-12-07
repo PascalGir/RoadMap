@@ -1,5 +1,5 @@
 import { createId, CURRENT_SCHEMA_VERSION, type ID, type Project, type ViewSettings } from '../domain/model';
-import { parseProject } from '../domain/schema';
+import { parseProject, parseViewSettings } from '../domain/schema';
 import { migrate, MigrationError } from './migrations';
 
 export const EXPORT_FORMAT = 'roadmap-studio';
@@ -41,7 +41,14 @@ export function importProjectJson(text: string, existingIds: Set<ID>): ImportRes
     project = { ...project, id: createId(), name: `${project.name} (copie)` };
     renamedAsCopy = true;
   }
-  const settings = raw.settings && typeof raw.settings === 'object' ? (raw.settings as Record<string, ViewSettings>) : {};
+  // Réglages d'affichage : on ne garde que les entrées valides (une entrée invalide est ignorée).
+  const settings: Record<string, ViewSettings> = {};
+  if (raw.settings && typeof raw.settings === 'object') {
+    for (const [k, v] of Object.entries(raw.settings)) {
+      const ok = parseViewSettings(v);
+      if (ok) settings[k] = ok;
+    }
+  }
   return { ok: true, project, settings, renamedAsCopy };
 }
 
