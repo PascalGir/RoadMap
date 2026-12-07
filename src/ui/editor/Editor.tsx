@@ -300,7 +300,7 @@ export default function Editor() {
     if (it.kind === 'milestone') {
       if (!run(cmd.replaceItem(moveMilestone(it, d, cal, snap)))) store().select([it.id]);
     } else {
-      const days = settings.scale === 'day' || settings.scale === 'week' ? 5 : 20;
+      const days = it.durationHint ?? (settings.scale === 'day' || settings.scale === 'week' ? 5 : 20);
       if (!run(cmd.replaceItem(placeUndated(it, d, days, cal)))) store().select([it.id]);
     }
   };
@@ -364,6 +364,7 @@ export default function Editor() {
         onToday={() => scrollToDate(today)}
         onCalendar={() => setCalendarOpen(true)}
         onExportJson={() => void exportJson()}
+        onAnalyze={() => { void (async () => { await autosaver.current?.flush(); navigate(`/projet/${project.id}/analyser`); })(); }}
       />
       {message && <div className="editor-message" role="alert">{message} <button className="link" onClick={() => setMessage(null)} aria-label="Fermer le message">✕</button></div>}
       <div className="editor-body">

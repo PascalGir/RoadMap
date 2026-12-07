@@ -253,6 +253,7 @@ function ItemPanel(props: PropertiesPanelProps & { item: Item }) {
               }}
             />
             {(item.start || item.end) && <p className="muted small">Début : {describeDate(item.start)}<br />Fin : {describeDate(item.end)}</p>}
+            {item.durationHint && <p className="muted small">Durée indiquée dans le texte : {item.durationHint} j. ouvrés</p>}
           </>
         ) : (
           <>
@@ -260,6 +261,7 @@ function ItemPanel(props: PropertiesPanelProps & { item: Item }) {
             {item.date && <p className="muted small">{describeDate(item.date)}{item.date.precision !== 'day' && item.date.rangeEnd ? ` (${formatFr(item.date.date)} – ${formatFr(item.date.rangeEnd)})` : ''}</p>}
           </>
         )}
+        {item.notes && <p className="muted small note-text">{item.notes}</p>}
         {(item.kind === 'milestone' ? item.date : item.start || item.end) && (
           <label className="check"><input type="checkbox" checked={!!firm} onChange={e => setFirm(e.target.checked)} /> Date ferme</label>
         )}

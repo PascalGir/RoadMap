@@ -15,6 +15,7 @@ export interface ToolbarProps {
   onToday(): void;
   onCalendar(): void;
   onExportJson(): void;
+  onAnalyze(): void;
 }
 
 const SCALES: { v: TimeUnit; l: string }[] = [
@@ -83,6 +84,7 @@ export function Toolbar(p: ToolbarProps) {
         </label>
       </div>
       <div className="tb-group">
+        <button onClick={p.onAnalyze}>Analyser un texte…</button>
         <button onClick={p.onCalendar}>Calendrier…</button>
         <button onClick={p.onExportJson}>Exporter JSON</button>
       </div>

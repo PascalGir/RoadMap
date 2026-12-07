@@ -124,3 +124,5 @@ fieldset.days { border: 1px solid var(--c-border); border-radius: var(--radius);
 .note { color: var(--c-muted); font-size: .78rem; font-style: italic; }
 .source-input { width: 100%; min-height: 220px; font: inherit; }
 @media (max-width: 1100px) { .validation-body { grid-template-columns: 1fr; } }
+.row-buttons { display: flex; gap: 8px; }
+.link-button { border: 0; background: none; color: var(--c-accent-2); padding: 0; }
