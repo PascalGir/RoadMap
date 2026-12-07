@@ -137,11 +137,79 @@ export function SceneSvg({ scene, theme, selection, interactive, onPointerDownSh
           </g>
         );
       }
+      case 'band':
+        return (
+          <g key={`band-${i}`} data-kind="band">
+            <rect x={s.x} y={s.y} width={Math.max(0, s.w)} height={s.h} fill={s.alt ? c.laneAlt === '#ffffff' ? theme.cardBackground : c.laneAlt : c.background} />
+            <line x1={s.x} x2={s.x} y1={s.y} y2={s.y + s.h} stroke={c.grid} />
+            <text x={s.x + 8} y={s.y + 17} fontSize={theme.fontSize} fill={c.header}>{s.label}</text>
+          </g>
+        );
+      case 'axis':
+        return <rect key="axis" x={s.x1} y={s.y - 1.5} width={s.x2 - s.x1} height={3} rx={1.5} fill={theme.milestoneStyle === 'card' ? c.text : c.bar} data-kind="axis" />;
+      case 'segment': {
+        const selected = sel.has(s.id);
+        const inside = s.w > s.label.length * theme.fontSize * 0.6 + 12;
+        return (
+          <g key={`seg-${s.id}`} data-id={s.id} data-kind="segment" onPointerDown={down(s.id, 'body')}
+            style={{ cursor: interactive ? 'grab' : 'default' }}>
+            <rect x={s.x} y={s.y} width={Math.max(2, s.w - 2)} height={s.h} rx={theme.barRadius} fill={s.color}
+              stroke={selected ? c.selection : 'none'} strokeWidth={selected ? 2 : 0} />
+            {s.estimated && <rect x={s.x} y={s.y} width={Math.max(2, s.w - 2)} height={s.h} rx={theme.barRadius} fill="url(#rs-estimated)" />}
+            <text x={inside ? s.x + 8 : s.x + s.w + 6} y={s.y + s.h / 2 + theme.fontSize / 2 - 2} fontSize={theme.fontSize}
+              fill={inside ? readableTextOn(s.color) : c.text} pointerEvents="none">{s.label}</text>
+          </g>
+        );
+      }
+      case 'event': {
+        const selected = sel.has(s.id);
+        const card = theme.milestoneStyle === 'card';
+        const up = s.y < s.axisY;
+        const boxTop = s.y - 18;
+        const stemY1 = up ? boxTop + 36 : s.axisY;
+        const stemY2 = up ? s.axisY : boxTop;
+        const border = s.highlight ? c.today : s.color;
+        const left = s.x - s.w / 2;
+        const title = card && s.icon ? `${s.icon}  ${s.label}` : s.label;
+        return (
+          <g key={`ev-${s.id}`} data-id={s.id} data-kind="event" onPointerDown={down(s.id, 'body')}
+            style={{ cursor: interactive ? 'grab' : 'default' }}>
+            <line x1={s.x} x2={s.x} y1={stemY1} y2={stemY2} stroke={s.color} />
+            {card || !s.isMilestone
+              ? <rect x={s.x - 7} y={s.axisY - 7} width={14} height={14} rx={card ? 5 : 2} fill={s.color} />
+              : <path d={milestonePath('diamond', s.x, s.axisY, 13)} fill={s.color} />}
+            <rect x={left} y={boxTop} width={s.w} height={36} rx={card ? 11 : 2} fill={card ? '#ffffff' : c.background}
+              stroke={selected ? c.selection : card ? border : c.grid} strokeWidth={selected ? 2.5 : card ? 2 : 1}
+              strokeDasharray={s.estimated && !selected ? '4 2' : undefined} />
+            {!card && <rect x={left} y={boxTop} width={s.w} height={3} fill={border} />}
+            <text x={left + 10} y={boxTop + 15} fontSize={theme.fontSize} fontWeight={600} fill={c.text}>{title}</text>
+            <text x={left + 10} y={boxTop + 29} fontSize={theme.fontSize - 1} fill={s.highlight ? c.today : card ? s.color : c.header}
+              fontWeight={s.highlight ? 700 : 400}>{s.dateLabel}</text>
+          </g>
+        );
+      }
+      case 'phaseBand': {
+        const selected = sel.has(s.id);
+        const fg = readableTextOn(s.color);
+        return (
+          <g key={`pb-${s.id}`} data-id={s.id} data-kind="phaseBand" onPointerDown={s.handles.length ? down(s.id, 'body') : undefined}
+            style={{ cursor: interactive && s.handles.length ? 'grab' : 'default' }}>
+            <rect x={s.x} y={s.y} width={Math.max(4, s.w - 4)} height={s.h} rx={theme.milestoneStyle === 'card' ? 16 : 4} fill={s.color}
+              stroke={selected ? c.selection : 'none'} strokeWidth={selected ? 3 : 0} />
+            <text x={s.x + 12} y={s.y + 26} fontSize={theme.fontSize + 3} fontWeight={700} fill={fg}>{s.label}</text>
+            <text x={s.x + 12} y={s.y + 46} fontSize={theme.fontSize} fill={fg} opacity={0.9}>{s.dates}</text>
+          </g>
+        );
+      }
+      case 'text':
+        return (
+          <text key={`t-${i}`} x={s.x} y={s.y} fontSize={s.size} fontWeight={s.weight} fill={s.color ?? c.text} textAnchor={s.anchor ?? 'start'}>{s.label}</text>
+        );
     }
   };
 
   // Ordre de dessin : fonds, grille, flèches, éléments, en-têtes au-dessus.
-  const order: Shape['kind'][] = ['lane', 'nonWorking', 'gridLine', 'todayLine', 'dependencyArrow', 'bar', 'milestone', 'header'];
+  const order: Shape['kind'][] = ['band', 'lane', 'nonWorking', 'gridLine', 'axis', 'todayLine', 'dependencyArrow', 'phaseBand', 'segment', 'bar', 'event', 'milestone', 'header', 'text'];
   const sorted = order.flatMap(k => scene.shapes.filter(s => s.kind === k));
 
   return (
