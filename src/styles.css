@@ -98,3 +98,5 @@ button.link { border: 0; background: none; padding: 0 4px; color: var(--c-muted)
 .st-err { color: var(--c-danger); }
 .st-warn { color: #8a5300; }
 .st-right { margin-left: auto; }
+.modal.wide { width: min(640px, 94vw); }
+fieldset.days { border: 1px solid var(--c-border); border-radius: var(--radius); display: flex; flex-wrap: wrap; gap: 4px 14px; }
