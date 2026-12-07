@@ -7,7 +7,7 @@ import type React from 'react';
 import type { WorkCalendar } from '../../../domain/calendar';
 import { addDays, diffDays, formatFr } from '../../../domain/dates';
 import {
-  activitySpan, durationOf, milestoneDate, moveActivity, moveMilestone, nonWorkingWarning, resizeActivity, type SnapUnit,
+  activitySpan, durationOf, milestoneDate, moveActivity, moveMilestone, nonWorkingWarning, resizeActivity, shiftItems, type SnapUnit,
 } from '../../../domain/edit';
 import type { ID, Item, ViewSettings } from '../../../domain/model';
 import { cmd, type Command } from '../../../state/commands';
@@ -64,15 +64,6 @@ export function createDragController(o: DragControllerOptions) {
     id: ID; handle: Handle | 'body'; x0: number; y0: number; original: Item | null; group: Item[] | null; dragging: boolean; preview: DragPreview | null;
   } | null = null;
 
-  const shift = (it: Item, dd: number, snap: SnapUnit): Item => {
-    if (dd === 0) return it;
-    if (it.kind === 'milestone') {
-      const d = milestoneDate(it);
-      return d ? moveMilestone(it, addDays(d, dd), o.cal, snap) : it;
-    }
-    const span = activitySpan(it);
-    return span ? moveActivity(it, addDays(span.start, dd), o.cal, snap) : it;
-  };
 
   const key = o.groupBy === 'lot' ? 'lotId' : 'phaseId';
 
@@ -82,7 +73,7 @@ export function createDragController(o: DragControllerOptions) {
     const snap: SnapUnit = alt ? 'off' : o.snap;
     const dd = diffDays(ts.xToDate(session.x0), ts.xToDate(x));
     if (session.group) {
-      const items = session.group.map(i => shift(i, dd, snap));
+      const items = shiftItems(session.group, dd, o.cal, snap);
       const sign = dd > 0 ? '+' : '';
       return { id: session.id, item: null, items, tooltip: `Décalage de la phase : ${sign}${dd} j (${items.length} élément${items.length > 1 ? 's' : ''})`, x, y };
     }

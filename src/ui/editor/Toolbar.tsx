@@ -17,6 +17,8 @@ export interface ToolbarProps {
   onExport(): void;
   onPrint(): void;
   onAnalyze(): void;
+  /** Échelle, zoom, calage et navigation temporelle (sans objet dans la vue Exécutive). */
+  timeControls?: boolean;
 }
 
 const SCALES: { v: TimeUnit; l: string }[] = [
@@ -29,6 +31,7 @@ export function clampZoom(z: number): number {
 }
 
 export function Toolbar(p: ToolbarProps) {
+  const off = p.timeControls === false;
   const [goTo, setGoTo] = useState('');
   const [goToError, setGoToError] = useState(false);
   const s = p.settings;
@@ -61,21 +64,21 @@ export function Toolbar(p: ToolbarProps) {
           </select>
         </label>
         <label className="inline">Échelle
-          <select value={s.scale} onChange={e => set({ scale: e.target.value as TimeUnit })} aria-label="Échelle">
+          <select value={s.scale} disabled={off} onChange={e => set({ scale: e.target.value as TimeUnit })} aria-label="Échelle">
             {SCALES.map(x => <option key={x.v} value={x.v}>{x.l}</option>)}
           </select>
         </label>
-        <button onClick={() => set({ zoom: clampZoom(s.zoom * 0.8) })} disabled={s.zoom <= ZOOM_MIN} aria-label="Zoom arrière">−</button>
-        <button onClick={() => set({ zoom: clampZoom(s.zoom * 1.25) })} disabled={s.zoom >= ZOOM_MAX} aria-label="Zoom avant">+</button>
-        <button onClick={p.onFit}>Ajuster au projet</button>
-        <button onClick={p.onToday}>Aujourd'hui</button>
+        <button onClick={() => set({ zoom: clampZoom(s.zoom * 0.8) })} disabled={off || s.zoom <= ZOOM_MIN} aria-label="Zoom arrière">−</button>
+        <button onClick={() => set({ zoom: clampZoom(s.zoom * 1.25) })} disabled={off || s.zoom >= ZOOM_MAX} aria-label="Zoom avant">+</button>
+        <button onClick={p.onFit} disabled={off}>Ajuster au projet</button>
+        <button onClick={p.onToday} disabled={off}>Aujourd'hui</button>
         <form className="inline" onSubmit={e => { e.preventDefault(); submitGoTo(); }}>
-          <input aria-label="Aller à la date" placeholder="jj.mm.aaaa" size={10} value={goTo}
+          <input aria-label="Aller à la date" disabled={off} placeholder="jj.mm.aaaa" size={10} value={goTo}
             className={goToError ? 'invalid' : ''} onChange={e => { setGoTo(e.target.value); setGoToError(false); }} />
-          <button type="submit">Aller à</button>
+          <button type="submit" disabled={off}>Aller à</button>
         </form>
         <label className="inline">Calage
-          <select value={s.snap} onChange={e => set({ snap: e.target.value as ViewSettings['snap'] })} aria-label="Calage">
+          <select value={s.snap} disabled={off} onChange={e => set({ snap: e.target.value as ViewSettings['snap'] })} aria-label="Calage">
             <option value="auto">auto</option>
             <option value="day">jour</option>
             <option value="week">semaine</option>

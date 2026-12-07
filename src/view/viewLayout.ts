@@ -60,7 +60,9 @@ export function layoutFor(view: ViewName, a: LayoutArgs): ViewLayout {
     return { ...l, range };
   }
   const ts = a.fixedScale ?? createTimeScale(range.start, a.settings.scale, a.settings.zoom);
-  if (view === 'timeline') return { ...layoutTimeline(a.project, a.settings, ts, a.cal, a.theme, range, a.today), scale: ts, range };
+  // La Chronologie garde une largeur lisible même si le Gantt est à l'échelle Trimestre ou Année.
+  const tl = a.fixedScale ?? (ts.pxPerDay < 3 ? createTimeScale(range.start, 'month', 0.75) : ts);
+  if (view === 'timeline') return { ...layoutTimeline(a.project, a.settings, tl, a.cal, a.theme, range, a.today), scale: tl, range };
   const g = layoutGantt(a.project, a.settings, ts, a.cal, a.theme, range, a.today);
   const empty = !g.scene.shapes.some(s => s.kind === 'bar' || s.kind === 'milestone');
   return { scene: g.scene, empty, scale: ts, range, rows: g.rows, unplanned: g.unplanned };

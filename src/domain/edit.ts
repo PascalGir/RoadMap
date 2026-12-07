@@ -135,3 +135,45 @@ export function nonWorkingWarning(item: Item, cal: WorkCalendar): string | null 
   const bad = days.some(dv => dv.precision === 'day' && !cal.isWorkingDay(dv.date));
   return bad ? NON_WORKING_WARNING : null;
 }
+
+/**
+ * Décale un groupe d'éléments (bande de phase) d'un même écart : le calage s'applique une seule fois à l'écart,
+ * jamais élément par élément, pour garder le planning interne de la phase (spec §6).
+ * Un décalage d'un nombre entier de mois conserve la précision « mois » ; sinon les dates passent au jour.
+ */
+export function shiftItems(items: Item[], dd: number, cal: WorkCalendar, snap: SnapUnit): Item[] {
+  const starts = items
+    .map(it => (it.kind === 'milestone' ? it.date?.date : it.start?.date))
+    .filter((d): d is ISODate => !!d)
+    .sort();
+  const ref = starts[0];
+  if (!ref || dd === 0) return items;
+  let delta = snap === 'week' ? Math.round(dd / 7) * 7 : dd;
+  let months: number | null = null;
+  const k = Math.round(dd / 30.44);
+  if (k !== 0) {
+    const exact = diffDays(ref, addUnits(ref, 'month', k));
+    if (snap === 'month' || Math.abs(exact - dd) <= 1) { months = k; delta = exact; }
+  } else if (snap === 'month') {
+    return items;
+  }
+  if (delta === 0) return items;
+  return items.map(it => {
+    if (it.kind === 'milestone') {
+      if (!it.date) return it;
+      if (months !== null && it.date.precision === 'month') {
+        return { ...it, date: asUserPeriod(it.date, startOfUnit(addUnits(it.date.date, 'month', months), 'month'), 'month') };
+      }
+      return moveMilestone(it, addDays(lastDay(it.date), delta), cal, 'day');
+    }
+    if (!it.start || !it.end) return it;
+    if (months !== null && it.start.precision === 'month' && it.end.precision === 'month') {
+      return {
+        ...it,
+        start: asUserPeriod(it.start, startOfUnit(addUnits(it.start.date, 'month', months), 'month'), 'month'),
+        end: asUserPeriod(it.end, startOfUnit(addUnits(it.end.date, 'month', months), 'month'), 'month'),
+      };
+    }
+    return moveActivity(it, addDays(it.start.date, delta), cal, 'day');
+  });
+}

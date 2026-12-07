@@ -124,7 +124,7 @@ export function layoutExecutive(
 
   for (const pl of msPlaced) {
     shapes.push({
-      kind: 'event', id: pl.m.id, x: pl.cx, y: msTop + 18 + pl.level * 56, w: pl.w, axisY: bandsTop - 12,
+      kind: 'event', id: pl.m.id, x: pl.x, boxX: pl.cx, y: msTop + 18 + pl.level * 56, w: pl.w, axisY: bandsTop - 12,
       label: pl.m.name, dateLabel: pl.dateLabel, color: itemColor(p, pl.m, theme), isMilestone: true, highlight: false,
       estimated: pl.m.date!.certainty === 'estimated', handles: ['move-x'],
       ...(theme.milestoneStyle === 'card' ? { icon: milestoneIcon(pl.m.name, pl.m.category) } : {}),

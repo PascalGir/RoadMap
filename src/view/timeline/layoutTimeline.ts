@@ -84,7 +84,7 @@ export function layoutTimeline(
       }
     }
   }
-  for (const e of events) e.w = boxWidth((theme.milestoneStyle === 'card' ? '   ' : '') + e.label, e.dateLabel, fs);
+  for (const e of events) e.w = Math.min(boxWidth((theme.milestoneStyle === 'card' ? '   ' : '') + e.label, e.dateLabel, fs), width);
   events.sort((a, b) => a.x - b.x);
   segs.sort((a, b) => a.x - b.x);
 
@@ -92,11 +92,12 @@ export function layoutTimeline(
   const sides: { x0: number; x1: number }[][][] = [[], []];
   const placed = events.map((e, i) => {
     const side = i % 2; // 0 = au-dessus, 1 = au-dessous
-    const x0 = e.x - e.w / 2 - 4, x1 = e.x + e.w / 2 + 4;
+    const bx = Math.max(e.w / 2, Math.min(width - e.w / 2, e.x));
+    const x0 = bx - e.w / 2 - 4, x1 = bx + e.w / 2 + 4;
     let level = 0;
     while ((sides[side][level] ?? []).some(b => x0 < b.x1 && b.x0 < x1)) level++;
     (sides[side][level] ??= []).push({ x0, x1 });
-    return { e, side, level };
+    return { e, side, level, bx };
   });
   const aboveLevels = sides[0].length;
   const belowLevels = sides[1].length;
@@ -132,11 +133,11 @@ export function layoutTimeline(
   });
 
   const soon = addDays(today, 30);
-  for (const { e, side, level } of placed) {
+  for (const { e, side, level, bx } of placed) {
     const y = side === 0 ? axisY - 30 - level * LEVEL_H : belowStart + BOX_H / 2 + level * LEVEL_H;
     const dv = e.it.kind === 'milestone' ? e.it.date : e.it.start;
     shapes.push({
-      kind: 'event', id: e.it.id, x: e.x, y, w: e.w, axisY, label: e.label, dateLabel: e.dateLabel,
+      kind: 'event', id: e.it.id, x: e.x, ...(bx !== e.x ? { boxX: bx } : {}), y, w: e.w, axisY, label: e.label, dateLabel: e.dateLabel,
       color: itemColor(p, e.it, theme), isMilestone: e.it.kind === 'milestone',
       highlight: e.date > today && e.date <= soon, estimated: dv?.certainty === 'estimated', handles: ['move-x'],
       ...(theme.milestoneStyle === 'card' && e.it.kind === 'milestone' ? { icon: milestoneIcon(e.it.name, e.it.category) } : {}),

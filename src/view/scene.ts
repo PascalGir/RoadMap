@@ -13,7 +13,7 @@ export type Shape =
   | { kind: 'header'; x: number; y: number; w: number; label: string; level: 0 | 1 }
   | { kind: 'axis'; y: number; x1: number; x2: number }
   | { kind: 'band'; x: number; w: number; y: number; h: number; label: string; alt: boolean }
-  | { kind: 'event'; id: ID; x: number; y: number; w: number; axisY: number; label: string; dateLabel: string; color: string; isMilestone: boolean; highlight: boolean; estimated: boolean; handles: Handle[]; icon?: string }
+  | { kind: 'event'; id: ID; x: number; /** centre de la boîte si elle est décalée pour rester dans le cadre */ boxX?: number; y: number; w: number; axisY: number; label: string; dateLabel: string; color: string; isMilestone: boolean; highlight: boolean; estimated: boolean; handles: Handle[]; icon?: string }
   | { kind: 'segment'; id: ID; x: number; w: number; y: number; h: number; label: string; color: string; estimated: boolean; handles: Handle[] }
   | { kind: 'phaseBand'; id: ID; x: number; w: number; y: number; h: number; label: string; dates: string; color: string; handles: Handle[] }
   | { kind: 'text'; x: number; y: number; label: string; size: number; weight: number; color?: string; anchor?: 'start' | 'middle' | 'end' };

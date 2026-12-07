@@ -4,8 +4,20 @@ export function svgSize(svg: string): { width: number; height: number } {
   return m ? { width: Number(m[1]), height: Number(m[2]) } : { width: 800, height: 600 };
 }
 
-export function svgToPngBlob(svg: string, scale: 2 | 3, background: string): Promise<Blob> {
+/** Limites de canvas sûres pour Chrome, Edge et Firefox. */
+export const MAX_CANVAS_PIXELS = 16_000_000;
+export const MAX_CANVAS_SIDE = 16384;
+
+/** Échelle effective : celle demandée, réduite si l'image dépasserait les limites du navigateur. */
+export function pngScaleFor(width: number, height: number, requested: number): number {
+  const s = Math.min(requested, Math.sqrt(MAX_CANVAS_PIXELS / (width * height)), MAX_CANVAS_SIDE / width, MAX_CANVAS_SIDE / height);
+  return Math.floor(s * 1000) / 1000;
+}
+
+export function svgToPngBlob(svg: string, requested: 2 | 3, background: string): Promise<{ blob: Blob; scale: number }> {
   const { width, height } = svgSize(svg);
+  const scale = pngScaleFor(width, height, requested);
+  if (scale < 0.2) return Promise.reject(new Error('le diagramme est trop grand pour une image PNG ; exportez-le en SVG'));
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
@@ -20,7 +32,7 @@ export function svgToPngBlob(svg: string, scale: 2 | 3, background: string): Pro
       }
       ctx.scale(scale, scale);
       ctx.drawImage(img, 0, 0, width, height);
-      canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Conversion PNG impossible'))), 'image/png');
+      canvas.toBlob(b => (b ? resolve({ blob: b, scale }) : reject(new Error('conversion PNG impossible ; exportez en SVG'))), 'image/png');
     };
     img.onerror = () => reject(new Error('Image SVG illisible'));
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);

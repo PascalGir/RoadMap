@@ -24,6 +24,7 @@ export function ExportDialog({ project, view, layout, theme, exportJson, onClose
   const [bg, setBg] = useState<'white' | 'transparent' | 'color'>('white');
   const [color, setColor] = useState('#f4f5f8');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const background = bg === 'white' ? '#ffffff' : bg === 'transparent' ? 'transparent' : color;
   const base = `${safeFileName(project.name)}-${VIEW_LABELS[view].toLowerCase()}`;
@@ -37,7 +38,14 @@ export function ExportDialog({ project, view, layout, theme, exportJson, onClose
       else {
         const svg = sceneToSvgString(layout.scene, theme, background, view === 'gantt' ? { rows: layout.rows } : undefined);
         if (format === 'svg') downloadText(`${base}.svg`, svg, 'image/svg+xml');
-        else downloadBlob(`${base}.png`, await svgToPngBlob(svg, scale, background));
+        else {
+          const r = await svgToPngBlob(svg, scale, background);
+          downloadBlob(`${base}.png`, r.blob);
+          if (r.scale < scale) {
+            setNotice(`Diagramme très grand : l'image a été exportée en ×${r.scale.toFixed(2)} au lieu de ×${scale}. Pour une qualité maximale, exportez en SVG.`);
+            return;
+          }
+        }
       }
       onClose();
     } catch (e) {
@@ -77,6 +85,7 @@ export function ExportDialog({ project, view, layout, theme, exportJson, onClose
         <p className="hint">{format === 'json' ? 'Toutes les données du projet, réimportables.' : 'Tout le diagramme est exporté, pas seulement la partie visible.'}</p>
         {diagramDisabled && <p className="error">Cette vue ne contient aucun élément daté : rien à exporter.</p>}
         {error && <p className="error" role="alert">{error}</p>}
+        {notice && <p className="notice" role="status">{notice}</p>}
         <div className="modal-actions">
           <button onClick={onClose}>Annuler</button>
           <button className="primary" disabled={busy || diagramDisabled} onClick={() => void go()}>Exporter</button>

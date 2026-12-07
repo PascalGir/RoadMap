@@ -18,6 +18,8 @@ import { displayRange, layoutFor, type LayoutArgs, type ViewName } from '../../v
 import { SceneSvg } from '../../view/render/SceneSvg';
 import { CompareViews } from './CompareViews';
 import { ExportDialog } from './ExportDialog';
+import { sceneToSvgString } from '../../export/exportSvg';
+import { flushSync } from 'react-dom';
 import { ViewTabs } from './ViewTabs';
 
 export { displayRange };
@@ -64,6 +66,8 @@ export default function Editor() {
   const [leaveBlocked, setLeaveBlocked] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  /** SVG d'impression du Gantt (libellés inclus) : généré juste avant l'impression. */
+  const [printSvg, setPrintSvg] = useState<string | null>(null);
   const [pendingCommand, setPendingCommand] = useState<{ c: Command; count: number } | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -217,6 +221,26 @@ export default function Editor() {
     return layoutFor(view, { ...layoutArgs, project: p2, fixedRange: baseLayout.range, fixedScale: baseLayout.scale });
   }, [preview, project, settings, layoutArgs, baseLayout, view]);
 
+  // Impression : le Gantt est imprimé depuis son export SVG, où libellés et barres partagent la même échelle.
+  const preparePrint = useCallback(() => {
+    if (view !== 'gantt' || !baseLayout || baseLayout.empty) return;
+    const svg = sceneToSvgString(baseLayout.scene, theme, '#ffffff', { rows: baseLayout.rows });
+    flushSync(() => setPrintSvg(svg));
+  }, [view, baseLayout, theme]);
+  useEffect(() => {
+    const after = () => setPrintSvg(null);
+    window.addEventListener('beforeprint', preparePrint);
+    window.addEventListener('afterprint', after);
+    return () => { window.removeEventListener('beforeprint', preparePrint); window.removeEventListener('afterprint', after); };
+  }, [preparePrint]);
+
+  // « Aujourd'hui » / « Aller à » dans la Chronologie (le Gantt gère son propre défilement).
+  useEffect(() => {
+    if (view !== 'timeline' || !scrollRequest || !scrollRef.current) return;
+    const el = scrollRef.current;
+    el.scrollLeft = Math.max(0, scrollRequest.x - el.clientWidth / 3);
+  }, [scrollRequest, view]);
+
   // Comparaison des vues à l'ouverture après génération (?choisir=1).
   useEffect(() => {
     if (status === 'ready' && searchParams.get('choisir') === '1') {
@@ -355,7 +379,8 @@ export default function Editor() {
   const highlight = preview?.targetGroupId;
 
   return (
-    <div className="editor">
+    <div className={`editor ${printSvg ? 'has-print-svg' : ''}`}>
+      {printSvg && <div className="print-only" aria-hidden="true" dangerouslySetInnerHTML={{ __html: printSvg.replace(/^<\?xml[^>]*>\s*/, '') }} />}
       <div className="print-header" aria-hidden="true">
         <strong>{project.name}</strong> · {view === 'gantt' ? 'Gantt' : view === 'timeline' ? 'Chronologie' : 'Exécutive'} · imprimé le {new Date().toLocaleDateString('fr-CH')}
       </div>
@@ -381,7 +406,8 @@ export default function Editor() {
         onToday={() => scrollToDate(today)}
         onCalendar={() => setCalendarOpen(true)}
         onExport={() => setExportOpen(true)}
-        onPrint={() => window.print()}
+        onPrint={() => { preparePrint(); window.print(); }}
+        timeControls={view !== 'executive'}
         onAnalyze={() => { void (async () => { await autosaver.current?.flush(); navigate(`/projet/${project.id}/analyser`); })(); }}
       />
       {message && <div className="editor-message" role="alert">{message} <button className="link" onClick={() => setMessage(null)} aria-label="Fermer le message">✕</button></div>}

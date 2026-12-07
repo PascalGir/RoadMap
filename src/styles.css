@@ -155,3 +155,9 @@ fieldset.days { border: 1px solid var(--c-border); border-radius: var(--radius);
   .gantt-scroll svg, .view-scroll svg { width: 100% !important; height: auto !important; max-width: 100%; }
   .gantt-label.is-selected { background: none; }
 }
+.print-only { display: none; }
+@media print {
+  .editor.has-print-svg .gantt { display: none !important; }
+  .print-only { display: block; }
+  .print-only > svg { width: 100%; height: auto; }
+}

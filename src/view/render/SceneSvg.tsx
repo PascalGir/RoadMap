@@ -173,7 +173,7 @@ export function SceneSvg({ scene, theme, selection, interactive, onPointerDownSh
         const stemY1 = up ? boxTop + 36 : s.axisY;
         const stemY2 = up ? s.axisY : boxTop;
         const border = s.highlight ? c.today : s.color;
-        const left = s.x - s.w / 2;
+        const left = (s.boxX ?? s.x) - s.w / 2;
         const title = card && s.icon ? `${s.icon}  ${s.label}` : s.label;
         return (
           <g key={`ev-${s.id}`} data-id={s.id} data-kind="event" onPointerDown={down(s.id, 'body')}
