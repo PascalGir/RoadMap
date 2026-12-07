@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { createWorkCalendar } from '../../domain/calendar';
 import { addDays, maxISO, minISO, todayISO, type ISODate } from '../../domain/dates';
 import { itemBounds, violatedDependencies } from '../../domain/dependencies';
@@ -12,10 +12,12 @@ import { repo } from '../../persistence/db';
 import { downloadText, exportProjectJson, safeFileName } from '../../persistence/exchange';
 import { cmd, CommandError, type Command } from '../../state/commands';
 import { useProjectStore } from '../../state/store';
-import { layoutGantt } from '../../view/gantt/layoutGantt';
 import { getTheme } from '../../view/themes';
 import { autoSnap, createTimeScale, fitToRange } from '../../view/timescale';
-import { displayRange } from '../../view/viewLayout';
+import { displayRange, layoutFor, type LayoutArgs, type ViewName } from '../../view/viewLayout';
+import { SceneSvg } from '../../view/render/SceneSvg';
+import { CompareViews } from './CompareViews';
+import { ViewTabs } from './ViewTabs';
 
 export { displayRange };
 import { ConfirmDialog } from '../common/ConfirmDialog';
@@ -59,6 +61,9 @@ export default function Editor() {
   const [scrollRequest, setScrollRequest] = useState<{ x: number; seq: number } | null>(null);
   const [extraDate, setExtraDate] = useState<ISODate | undefined>(undefined);
   const [leaveBlocked, setLeaveBlocked] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [pendingCommand, setPendingCommand] = useState<{ c: Command; count: number } | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
   const autosaver = useRef<Autosaver<Project> | null>(null);
@@ -161,12 +166,13 @@ export default function Editor() {
   const today = todayISO();
   const theme = getTheme(settings?.theme ?? 'corporate');
   const cal = useMemo(() => createWorkCalendar(project?.calendar ?? { weekendDays: [6, 0], holidaySet: 'vd', extraNonWorkingDays: [] }), [project?.calendar]);
-  const range = useMemo(() => (project ? displayRange(project, today, extraDate) : { start: today, end: today }), [project, today, extraDate]);
-  const ts = useMemo(() => (settings ? createTimeScale(range.start, settings.scale, settings.zoom) : null), [range.start, settings]);
-  const baseLayout = useMemo(
-    () => (project && settings && ts ? layoutGantt(project, settings, ts, cal, theme, range, today) : null),
-    [project, settings, ts, cal, range, today, theme],
+  const view: ViewName = ((v): ViewName => (v === 'timeline' || v === 'executive' ? v : 'gantt'))(project?.roadmaps[0]?.activeView);
+  const layoutArgs: LayoutArgs | null = useMemo(
+    () => (project && settings ? { project, settings, cal, theme, today, extraDate } : null),
+    [project, settings, cal, theme, today, extraDate],
   );
+  const baseLayout = useMemo(() => (layoutArgs ? layoutFor(view, layoutArgs) : null), [layoutArgs, view]);
+  const ts = baseLayout?.scale ?? null;
   const snap = settings ? (settings.snap === 'auto' ? autoSnap(settings.scale) : settings.snap) : 'day';
 
   const toScene = useCallback((cx: number, cy: number) => {
@@ -176,26 +182,46 @@ export default function Editor() {
 
   const { preview, onPointerDown } = useDragController(
     {
-      getScale: () => ts!,
-      getLayout: () => baseLayout!,
+      getScale: () => baseLayout!.scale,
+      getLayout: () => ({ scene: baseLayout!.scene, rows: baseLayout!.rows ?? [], unplanned: baseLayout!.unplanned ?? [] }),
+      getGroupItems: gid => {
+        const p = store().project;
+        if (!p || !p.groups.some(g => g.id === gid)) return undefined;
+        const direct = p.items.filter(i => i.phaseId === gid || i.lotId === gid);
+        const ids = new Set(direct.map(i => i.id));
+        return p.items.filter(i => ids.has(i.id) || (i.kind === 'activity' && i.parentId && ids.has(i.parentId)));
+      },
       getItem: iid => store().project?.items.find(i => i.id === iid),
       cal,
       snap,
-      groupBy: settings?.groupBy ?? 'phase',
-      onCommit: c => { run(c); },
+      groupBy: view === 'gantt' ? settings?.groupBy ?? 'phase' : 'none',
+      onCommit: (c, meta) => { if (meta && meta.groupCount > 20) setPendingCommand({ c, count: meta.groupCount }); else run(c); },
       onSelect: iid => store().select([iid]),
     },
     toScene,
   );
 
   const layout = useMemo(() => {
-    if (!preview || !project || !settings || !ts) return baseLayout;
+    if (!preview || !project || !settings || !layoutArgs || !baseLayout) return baseLayout;
     const key = settings.groupBy === 'lot' ? 'lotId' : 'phaseId';
-    let it: Item = preview.item;
-    if (preview.targetGroupId !== undefined) it = { ...it, [key]: preview.targetGroupId ?? undefined } as Item;
-    const p2 = { ...project, items: project.items.map(x => (x.id === it.id ? it : x)) };
-    return layoutGantt(p2, settings, ts, cal, theme, range, today);
-  }, [preview, project, settings, ts, cal, range, today, baseLayout, theme]);
+    let moved: Item[] = preview.items ?? [];
+    if (preview.item) {
+      let it: Item = preview.item;
+      if (preview.targetGroupId !== undefined) it = { ...it, [key]: preview.targetGroupId ?? undefined } as Item;
+      moved = [it];
+    }
+    const byId = new Map(moved.map(m => [m.id, m]));
+    const p2 = { ...project, items: project.items.map(x => byId.get(x.id) ?? x) };
+    return layoutFor(view, { ...layoutArgs, project: p2, fixedRange: baseLayout.range, fixedScale: baseLayout.scale });
+  }, [preview, project, settings, layoutArgs, baseLayout, view]);
+
+  // Comparaison des vues à l'ouverture après génération (?choisir=1).
+  useEffect(() => {
+    if (status === 'ready' && searchParams.get('choisir') === '1') {
+      setCompareOpen(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, [status, searchParams, setSearchParams]);
 
   // Actions.
   const selectedGroupOf = (axis: 'phaseId' | 'lotId'): ID | undefined => {
@@ -267,6 +293,7 @@ export default function Editor() {
     setSettings({ ...settings, scale: f.scale, zoom: f.zoom });
     const r = displayRange(p, today, extraDate);
     const s2 = createTimeScale(r.start, f.scale, f.zoom);
+    if (view === 'executive') return;
     setScrollRequest(sr => ({ x: s2.dateToX(f.origin) + (scrollRef.current?.clientWidth ?? 0) / 3, seq: (sr?.seq ?? 0) + 1 }));
   };
 
@@ -320,7 +347,7 @@ export default function Editor() {
     return <main className="page"><h1>Impossible d'ouvrir le projet</h1><p className="error">{loadError}</p><Link to="/">← Mes projets</Link></main>;
   }
 
-  const unplannedItems = layout.unplanned.map(uid => project.items.find(i => i.id === uid)!).filter(Boolean);
+  const unplannedItems = (layout.unplanned ?? []).map(uid => project.items.find(i => i.id === uid)!).filter(Boolean);
   const warnings = project.items.filter(i => nonWorkingWarning(i, cal)).length + violatedDependencies(project).length;
   const rescue = () => downloadText(`${safeFileName(project.name)}.secours.roadmap.json`, exportProjectJson(project, {}));
   const highlight = preview?.targetGroupId;
@@ -334,7 +361,8 @@ export default function Editor() {
           void autosaver.current?.flush();
         }}>← Mes projets</Link>
         <h1 title={project.name}>{project.name}</h1>
-        <nav className="view-tabs" aria-label="Vues"><button className="active" aria-current="page">Gantt</button></nav>
+        <ViewTabs view={view} onChange={v => store().setActiveView(v)} />
+        <button onClick={() => setCompareOpen(true)}>Comparer les vues</button>
       </header>
       <Toolbar
         settings={settings}
@@ -353,8 +381,10 @@ export default function Editor() {
       {message && <div className="editor-message" role="alert">{message} <button className="link" onClick={() => setMessage(null)} aria-label="Fermer le message">✕</button></div>}
       <div className="editor-body">
         <div className="editor-main">
+          {view === 'gantt' ? (
+            <>
           <GanttCanvas
-            layout={layout}
+            layout={{ scene: layout.scene, rows: layout.rows ?? [], unplanned: layout.unplanned ?? [] }}
             theme={theme}
             selection={selection}
             onPointerDownShape={onPointerDown}
@@ -369,6 +399,20 @@ export default function Editor() {
             ) : null}
           />
           <UnplannedTray items={unplannedItems} selection={selection} onSelect={uid => { store().select([uid]); setPanelOpen(true); }} />
+            </>
+          ) : (
+            <div className="view-canvas">
+              {layout.empty ? (
+                <p className="empty view-empty">Aucun élément daté à afficher. Ajoutez des dates dans le Gantt ou analysez un texte.</p>
+              ) : (
+                <div className="view-scroll" ref={scrollRef} onPointerDown={e => { if (e.target === svgRef.current) store().select([]); }}>
+                  <SceneSvg svgRef={svgRef} scene={layout.scene} theme={theme} selection={selection} interactive onPointerDownShape={onPointerDown} />
+                  {preview && preview.tooltip && <div className="drag-tip" style={{ left: preview.x + 14, top: preview.y + 14 }} role="status">{preview.tooltip}</div>}
+                </div>
+              )}
+              {(() => { const n = project.items.filter(i => !(i.kind === 'milestone' ? i.date : i.kind === 'activity' && i.start && i.end)).length; return n > 0 ? <p className="hint view-undated">{n} élément{n > 1 ? 's' : ''} sans date — à planifier dans le Gantt.</p> : null; })()}
+            </div>
+          )}
         </div>
         {panelOpen ? (
           <PropertiesPanel
@@ -409,6 +453,23 @@ export default function Editor() {
             </div>
           </div>
         </div>
+      )}
+      {compareOpen && (
+        <CompareViews
+          project={project} settings={settings} cal={cal} today={today}
+          current={{ view, theme: settings.theme }}
+          onClose={() => setCompareOpen(false)}
+          onPick={(v, t) => { store().setActiveView(v); if (t !== settings.theme) setSettings({ ...settings, theme: t }); setCompareOpen(false); }}
+        />
+      )}
+      {pendingCommand && (
+        <ConfirmDialog
+          title="Décaler toute la phase ?"
+          message={`${pendingCommand.count} éléments vont être déplacés. Vous pourrez annuler avec Ctrl+Z.`}
+          confirmLabel="Décaler"
+          onCancel={() => setPendingCommand(null)}
+          onConfirm={() => { const c = pendingCommand.c; setPendingCommand(null); run(c); }}
+        />
       )}
       {pendingDelete && (
         <ConfirmDialog

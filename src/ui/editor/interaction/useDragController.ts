@@ -19,7 +19,10 @@ export type DragKind = 'move' | 'resize-start' | 'resize-end';
 
 export interface DragPreview {
   id: ID;
-  item: Item;
+  /** Élément déplacé (null pour une bande de phase). */
+  item: Item | null;
+  /** Éléments déplacés ensemble (bande de phase). */
+  items?: Item[];
   /** undefined : pas de changement de groupe ; null : groupe implicite (« Sans phase »). */
   targetGroupId?: ID | null;
   tooltip: string;
@@ -31,10 +34,12 @@ export interface DragControllerOptions {
   getScale(): TimeScale;
   getLayout(): GanttLayout;
   getItem(id: ID): Item | undefined;
+  /** Éléments d'un groupe (bande de phase de la vue Exécutive), ou undefined si l'id n'est pas un groupe. */
+  getGroupItems?(id: ID): Item[] | undefined;
   cal: WorkCalendar;
   snap: SnapUnit;
   groupBy: ViewSettings['groupBy'];
-  onCommit(c: Command): void;
+  onCommit(c: Command, meta?: { groupCount: number }): void;
   onSelect(id: ID): void;
   onPreview(p: DragPreview | null): void;
 }
@@ -56,8 +61,18 @@ function tooltipFor(item: Item, cal: WorkCalendar): string {
 
 export function createDragController(o: DragControllerOptions) {
   let session: {
-    id: ID; handle: Handle | 'body'; x0: number; y0: number; original: Item; dragging: boolean; preview: DragPreview | null;
+    id: ID; handle: Handle | 'body'; x0: number; y0: number; original: Item | null; group: Item[] | null; dragging: boolean; preview: DragPreview | null;
   } | null = null;
+
+  const shift = (it: Item, dd: number, snap: SnapUnit): Item => {
+    if (dd === 0) return it;
+    if (it.kind === 'milestone') {
+      const d = milestoneDate(it);
+      return d ? moveMilestone(it, addDays(d, dd), o.cal, snap) : it;
+    }
+    const span = activitySpan(it);
+    return span ? moveActivity(it, addDays(span.start, dd), o.cal, snap) : it;
+  };
 
   const key = o.groupBy === 'lot' ? 'lotId' : 'phaseId';
 
@@ -66,7 +81,12 @@ export function createDragController(o: DragControllerOptions) {
     const ts = o.getScale();
     const snap: SnapUnit = alt ? 'off' : o.snap;
     const dd = diffDays(ts.xToDate(session.x0), ts.xToDate(x));
-    const it = session.original;
+    if (session.group) {
+      const items = session.group.map(i => shift(i, dd, snap));
+      const sign = dd > 0 ? '+' : '';
+      return { id: session.id, item: null, items, tooltip: `Décalage de la phase : ${sign}${dd} j (${items.length} élément${items.length > 1 ? 's' : ''})`, x, y };
+    }
+    const it = session.original!;
     let item: Item = it;
     if (it.kind === 'milestone') {
       const d = milestoneDate(it);
@@ -95,8 +115,9 @@ export function createDragController(o: DragControllerOptions) {
   return {
     pointerDown(id: ID, handle: Handle | 'body', x: number, y: number) {
       const original = o.getItem(id);
-      if (!original) return;
-      session = { id, handle, x0: x, y0: y, original, dragging: false, preview: null };
+      const group = original ? null : o.getGroupItems?.(id) ?? null;
+      if (!original && !group) return;
+      session = { id, handle, x0: x, y0: y, original: original ?? null, group, dragging: false, preview: null };
     },
     pointerMove(x: number, y: number, alt: boolean) {
       if (!session) return;
@@ -118,6 +139,14 @@ export function createDragController(o: DragControllerOptions) {
       o.onPreview(null);
       const pr = s.preview;
       if (!pr) return;
+      if (s.group && pr.items) {
+        const changed = pr.items.filter((it, i) => JSON.stringify(it) !== JSON.stringify(s.group![i]));
+        if (!changed.length) { o.onSelect(s.id); return; }
+        o.onCommit(cmd.batch('Décaler la phase', changed.map(it => cmd.replaceItem(it))), { groupCount: changed.length });
+        o.onSelect(s.id);
+        return;
+      }
+      if (!pr.item) return;
       let next: Item = pr.item;
       if (pr.targetGroupId !== undefined) {
         const maxOrder = Math.max(-1, ...o.getLayout().rows.filter(r => r.kind === 'item' && r.groupId === pr.targetGroupId)
@@ -131,7 +160,7 @@ export function createDragController(o: DragControllerOptions) {
           next = { ...next, [key]: pr.targetGroupId } as Item;
         }
       }
-      if (JSON.stringify(next) === JSON.stringify(s.original)) {
+      if (JSON.stringify(next) === JSON.stringify(s.original!)) {
         o.onSelect(s.id);
         return;
       }
@@ -168,10 +197,11 @@ export function useDragController(
         getScale: () => optsRef.current.getScale(),
         getLayout: () => optsRef.current.getLayout(),
         getItem: id => optsRef.current.getItem(id),
+        getGroupItems: id => optsRef.current.getGroupItems?.(id),
         get cal() { return optsRef.current.cal; },
         get snap() { return optsRef.current.snap; },
         get groupBy() { return optsRef.current.groupBy; },
-        onCommit: c => optsRef.current.onCommit(c),
+        onCommit: (c, meta) => optsRef.current.onCommit(c, meta),
         onSelect: id => optsRef.current.onSelect(id),
         onPreview: setPreview,
       }),

@@ -90,3 +90,47 @@ it('redimensionnement de la fin et glisser vertical vers une autre phase', () =>
   expect(a.end!.date).toBe('2027-03-22');
   expect(a.phaseId).toBe(g2.id);
 });
+
+it("décalage d'une phase (vue Exécutive)", async () => {
+  const { layoutExecutive } = await import('../../../src/view/executive/layoutExecutive');
+  const { newMilestone } = await import('../../../src/domain/model');
+  const p = newProject('P');
+  const g = newGroup('phase', 'P', 0);
+  p.groups.push(g);
+  p.items.push(newActivity({ id: 'A', name: 'A', phaseId: g.id,
+    start: { date: '2027-04-01', rangeEnd: '2027-04-30', precision: 'month', certainty: 'estimated', origin: 'text' },
+    end: { date: '2027-04-01', rangeEnd: '2027-04-30', precision: 'month', certainty: 'estimated', origin: 'text' } }));
+  p.items.push(newMilestone({ id: 'M', name: 'M', phaseId: g.id, major: true, date: firmDay('2027-04-30') }));
+  useProjectStore.getState().load(structuredClone(p));
+  const store = () => useProjectStore.getState();
+  const ex = layoutExecutive(p, defaultViewSettings(), cal, corporateTheme, '2026-12-07');
+  const commits: Command[] = [];
+  const mk = (snap: 'month' | 'day') => createDragController({
+    getScale: () => ex.scale, getLayout: () => ({ scene: ex.scene, rows: [], unplanned: [] }),
+    getItem: id => store().project!.items.find(i => i.id === id),
+    getGroupItems: id => store().project!.items.filter(i => i.phaseId === id),
+    cal, snap, groupBy: 'none',
+    onCommit: c => { commits.push(c); store().dispatch(c); }, onSelect: () => undefined, onPreview: () => undefined,
+  });
+  const pd = ex.scale.pxPerDay;
+  let ctl = mk('month');
+  ctl.pointerDown(g.id, 'body', 500, 400); ctl.pointerMove(500 + 30 * pd, 400, false); ctl.pointerUp();
+  expect(commits).toHaveLength(1);
+  const a = store().project!.items.find(i => i.id === 'A') as any;
+  expect(a.start).toMatchObject({ date: '2027-05-01', precision: 'month', certainty: 'estimated' });
+  expect(a.end).toMatchObject({ rangeEnd: '2027-05-31' });
+  ctl = mk('day');
+  ctl.pointerDown(g.id, 'body', 500, 400); ctl.pointerMove(500 + 3 * pd, 400, false); ctl.pointerUp();
+  expect((store().project!.items.find(i => i.id === 'A') as any).start.precision).toBe('day');
+  store().undo();
+  expect((store().project!.items.find(i => i.id === 'A') as any).start.precision).toBe('month');
+});
+
+it("setActiveView n'entre pas dans l'historique", () => {
+  useProjectStore.getState().load(newProject('P'));
+  const rev = useProjectStore.getState().revision;
+  useProjectStore.getState().setActiveView('timeline');
+  expect(useProjectStore.getState().project!.roadmaps[0].activeView).toBe('timeline');
+  expect(useProjectStore.getState().canUndo).toBe(false);
+  expect(useProjectStore.getState().revision).toBe(rev + 1);
+});

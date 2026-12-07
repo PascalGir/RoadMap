@@ -30,7 +30,7 @@ export default function NewProject() {
     return { s, f };
   };
 
-  const save = async (build: (b: { s?: ISODate; f?: ISODate }) => ReturnType<typeof newProject>) => {
+  const save = async (build: (b: { s?: ISODate; f?: ISODate }) => ReturnType<typeof newProject>, query = '') => {
     const b = bounds();
     if (typeof b === 'string') return setError(b);
     setError(null);
@@ -38,7 +38,7 @@ export default function NewProject() {
     try {
       const p = build(b);
       await repo.saveProject(p, null);
-      navigate(`/projet/${p.id}`);
+      navigate(`/projet/${p.id}${query}`);
     } catch (err) {
       setError(`Impossible d'enregistrer le projet : ${err instanceof Error ? err.message : String(err)}`);
       setBusy(false);
@@ -67,7 +67,7 @@ export default function NewProject() {
   const generate = () => {
     if (!draft) return;
     const finalName = name.trim() || draft.projectName.trim() || 'Projet sans nom';
-    void save(b => applyAnalysis(newProject(finalName, { startDate: b.s, endDate: b.f }), draft, analyzedText, localRuleAnalyzer.id, new Date().toISOString()));
+    void save(b => applyAnalysis(newProject(finalName, { startDate: b.s, endDate: b.f }), draft, analyzedText, localRuleAnalyzer.id, new Date().toISOString()), '?choisir=1');
   };
 
   return (

@@ -27,6 +27,8 @@ function periodTitle(a: ISODate, b: ISODate): string {
 
 export function layoutExecutive(
   p: Project, _s: ViewSettings, _cal: WorkCalendar, theme: ThemeTokens, today: ISODate, width = 1600,
+  /** Échelle imposée (aperçu pendant un glisser : la vue ne se recadre pas sous la souris). */
+  fixed?: TimeScale,
 ): { scene: Scene; empty: boolean; scale: TimeScale } {
   const dated = p.items.map(it => ({ it, b: itemBounds(it) })).filter((x): x is { it: Item; b: { start: ISODate; end: ISODate } } => !!x.b);
   const height0 = Math.round((width * 9) / 16);
@@ -38,7 +40,7 @@ export function layoutExecutive(
   const hi = dated.reduce((m, x) => (x.b.end > m ? x.b.end : m), dated[0].b.end);
   const fit = fitToRange(lo, hi, width - 2 * MARGIN);
   const base = createTimeScale(fit.origin, fit.scale, fit.zoom);
-  const ts: TimeScale = { ...base, dateToX: d => base.dateToX(d) + MARGIN, xToDate: x => base.xToDate(x - MARGIN) };
+  const ts: TimeScale = fixed ?? { ...base, dateToX: d => base.dateToX(d) + MARGIN, xToDate: x => base.xToDate(x - MARGIN) };
   const right = width - MARGIN;
   const clampX = (x: number) => Math.max(MARGIN, Math.min(right, x));
 
@@ -102,7 +104,7 @@ export function layoutExecutive(
 
   // Graduations : trimestres (≤ 2 ans) ou années.
   const unit = diffDays(lo, hi) <= 730 ? 'quarter' : 'year';
-  for (let d = startOfUnit(fit.origin, unit), guard = 0; d <= addDays(hi, 1) && guard < 60; d = addUnits(d, unit, 1), guard++) {
+  for (let d = startOfUnit(ts.xToDate(MARGIN), unit), guard = 0; d <= addDays(hi, 1) && guard < 60; d = addUnits(d, unit, 1), guard++) {
     const x = ts.dateToX(d);
     if (x < MARGIN - 1 || x > right) continue;
     const { y, m } = parts(d);

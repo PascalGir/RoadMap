@@ -1,6 +1,6 @@
 import { applyPatches, enablePatches, produceWithPatches, type Patch } from 'immer';
 import { create } from 'zustand';
-import type { ID, Project } from '../domain/model';
+import type { ID, Project, ViewKind } from '../domain/model';
 import { checkIntegrity } from '../domain/schema';
 import { CommandError, type Command } from './commands';
 
@@ -27,6 +27,8 @@ export interface ProjectState {
   select(ids: ID[]): void;
   /** Remplace le projet sans toucher à l'historique (ex. updatedAt après sauvegarde). */
   replaceSilently(p: Project): void;
+  /** Vue active : enregistrée avec le projet, mais hors Annuler/Rétablir. */
+  setActiveView(view: ViewKind): void;
 }
 
 let past: HistoryEntry[] = [];
@@ -112,6 +114,13 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
     replaceSilently(p) {
       set({ project: p });
+    },
+
+    setActiveView(view) {
+      const p = get().project;
+      if (!p || p.roadmaps[0]?.activeView === view) return;
+      const next: Project = { ...p, roadmaps: p.roadmaps.map((r, i) => (i === 0 ? { ...r, activeView: view } : r)), updatedAt: new Date().toISOString() };
+      set(s => ({ project: next, revision: s.revision + 1 }));
     },
   };
 });

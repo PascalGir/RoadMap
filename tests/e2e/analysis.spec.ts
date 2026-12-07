@@ -9,6 +9,9 @@ test('du texte au Gantt, puis réanalyse avec fusion', async ({ page }) => {
   await expect(page.getByTestId('draft-summary')).toContainText('6 éléments');
   await expect(page.getByRole('row').filter({ has: page.locator('input[value="Suivi post-production"]') })).toContainText('Durée connue');
   await page.getByRole('button', { name: 'Générer les RoadMaps' }).click();
+  // Après génération, on choisit sa présentation parmi les 6 propositions.
+  await expect(page.getByRole('dialog', { name: 'Comparer les vues' })).toBeVisible();
+  await page.getByRole('button', { name: 'Gantt · Corporate' }).click();
 
   await expect(page.getByRole('heading', { name: 'Migration' })).toBeVisible();
   for (const n of ['Migration technique', 'Tests de non-régression']) await expect(page.locator('[data-kind="bar"]').filter({ hasText: n })).toHaveCount(1);

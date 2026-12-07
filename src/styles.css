@@ -126,3 +126,17 @@ fieldset.days { border: 1px solid var(--c-border); border-radius: var(--radius);
 @media (max-width: 1100px) { .validation-body { grid-template-columns: 1fr; } }
 .row-buttons { display: flex; gap: 8px; }
 .link-button { border: 0; background: none; color: var(--c-accent-2); padding: 0; }
+/* Vues */
+.editor-head .view-tabs { margin-left: auto; }
+.view-tabs button[aria-selected="true"] { background: var(--c-accent); color: #fff; border-color: var(--c-accent); }
+.view-canvas { flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--c-surface); }
+.view-scroll { flex: 1; overflow: auto; position: relative; padding: 12px; }
+.view-empty { padding: 24px; }
+.view-undated { padding: 4px 16px 10px; margin: 0; }
+.modal.compare { width: min(1200px, 96vw); }
+.compare-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.thumb { display: flex; flex-direction: column; gap: 6px; padding: 8px; text-align: left; border-radius: 8px; }
+.thumb.is-current { border-color: var(--c-accent-2); box-shadow: 0 0 0 2px var(--c-accent-2) inset; }
+.thumb-img { display: block; height: 220px; overflow: hidden; background: #fff; border: 1px solid var(--c-border); border-radius: 6px; }
+.thumb-img svg { width: 100%; height: auto; }
+.thumb-label { font-weight: 600; font-size: .9rem; }

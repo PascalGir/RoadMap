@@ -39,6 +39,9 @@ export interface LayoutArgs {
   extraDate?: ISODate;
   /** Largeur de la vue Exécutive (1600 par défaut). */
   width?: number;
+  /** Aperçu d'un glisser : garder la plage et l'échelle de la vue de départ. */
+  fixedRange?: { start: ISODate; end: ISODate };
+  fixedScale?: TimeScale;
 }
 
 export interface ViewLayout {
@@ -51,12 +54,12 @@ export interface ViewLayout {
 }
 
 export function layoutFor(view: ViewName, a: LayoutArgs): ViewLayout {
-  const range = displayRange(a.project, a.today, a.extraDate);
+  const range = a.fixedRange ?? displayRange(a.project, a.today, a.extraDate);
   if (view === 'executive') {
-    const l = layoutExecutive(a.project, a.settings, a.cal, a.theme, a.today, a.width ?? 1600);
+    const l = layoutExecutive(a.project, a.settings, a.cal, a.theme, a.today, a.width ?? 1600, a.fixedScale);
     return { ...l, range };
   }
-  const ts = createTimeScale(range.start, a.settings.scale, a.settings.zoom);
+  const ts = a.fixedScale ?? createTimeScale(range.start, a.settings.scale, a.settings.zoom);
   if (view === 'timeline') return { ...layoutTimeline(a.project, a.settings, ts, a.cal, a.theme, range, a.today), scale: ts, range };
   const g = layoutGantt(a.project, a.settings, ts, a.cal, a.theme, range, a.today);
   const empty = !g.scene.shapes.some(s => s.kind === 'bar' || s.kind === 'milestone');
