@@ -4,6 +4,7 @@ import { violatedDependencies } from '../../domain/dependencies';
 import { activitySpan, milestoneDate, nonWorkingWarning } from '../../domain/edit';
 import type { Activity, Group, ID, Item, Project, ViewSettings } from '../../domain/model';
 import type { Handle, Scene, Shape } from '../scene';
+import { milestoneIcon } from '../themes';
 import type { ThemeTokens } from '../themes/tokens';
 import type { TimeScale } from '../timescale';
 
@@ -123,11 +124,13 @@ export function layoutGantt(
   if (today >= range.start && today <= range.end) shapes.push({ kind: 'todayLine', x: ts.dateToX(today) + ts.pxPerDay / 2 });
 
   // Éléments.
+  const phaseIndex = new Map(p.groups.filter(g => g.axis === 'phase').sort(byOrder).map((g, i) => [g.id, i]));
   const colorOf = (it: Item, fallback: string) => {
     if (it.color) return it.color;
     const gid = it[key] ?? it.phaseId ?? it.lotId;
     const g = gid ? groupById.get(gid) : undefined;
     if (g?.color) return g.color;
+    if (theme.colorByPhase && it.phaseId && phaseIndex.has(it.phaseId)) return theme.phasePalette[phaseIndex.get(it.phaseId)! % theme.phasePalette.length];
     return fallback;
   };
   const anchors = new Map<ID, { x0: number; x1: number; y: number }>();
@@ -144,6 +147,7 @@ export function layoutGantt(
         color: colorOf(it, theme.colors.milestone), shape: it.shape ?? 'diamond', estimated: dv.certainty === 'estimated',
         rangeX: dv.precision !== 'day' && dv.rangeEnd ? [ts.dateToX(dv.date), ts.dateToX(dv.rangeEnd) + ts.pxPerDay] : undefined,
         warning: nonWorkingWarning(it, cal), handles,
+        ...(theme.milestoneStyle === 'card' ? { icon: milestoneIcon(it.name, it.category) } : {}),
       });
       anchors.set(it.id, { x0: x, x1: x, y: r.y + r.h / 2 });
     } else {

@@ -84,6 +84,14 @@ export function Toolbar(p: ToolbarProps) {
         </label>
       </div>
       <div className="tb-group">
+        <label className="inline">Thème
+          <select value={s.theme} onChange={e => set({ theme: e.target.value as ViewSettings['theme'] })} aria-label="Thème">
+            <option value="corporate">Corporate</option>
+            <option value="modern">Moderne</option>
+          </select>
+        </label>
+      </div>
+      <div className="tb-group">
         <button onClick={p.onAnalyze}>Analyser un texte…</button>
         <button onClick={p.onCalendar}>Calendrier…</button>
         <button onClick={p.onExportJson}>Exporter JSON</button>

@@ -1,6 +1,7 @@
 import type React from 'react';
 import type { ID } from '../../domain/model';
 import type { Handle, Scene, Shape } from '../scene';
+import { readableTextOn } from '../themes';
 import type { ThemeTokens } from '../themes/tokens';
 
 export interface SceneSvgProps {
@@ -54,7 +55,7 @@ export function SceneSvg({ scene, theme, selection, interactive, onPointerDownSh
       case 'lane':
         return (
           <rect key={`lane-${s.id}`} x={0} y={s.y} width={scene.width} height={s.h}
-            fill={s.isGroup ? c.groupLane : i % 2 ? c.laneAlt : c.background} data-kind="lane" />
+            fill={s.isGroup ? c.groupLane : theme.laneStyle === 'stripes' && i % 2 ? c.laneAlt : c.background} data-kind="lane" />
         );
       case 'nonWorking':
         return (
@@ -92,7 +93,7 @@ export function SceneSvg({ scene, theme, selection, interactive, onPointerDownSh
               stroke={selected ? c.selection : 'none'} strokeWidth={selected ? 2 : 0} />
             {s.estimated && <rect x={s.x} y={y} width={Math.max(2, s.w)} height={h} rx={theme.barRadius} fill="url(#rs-estimated)" />}
             <text x={labelInside ? s.x + 6 : s.x + s.w + 6} y={s.y + s.h / 2 + theme.fontSize / 2 - 2}
-              fontSize={theme.fontSize} fill={labelInside ? c.barText : c.text} pointerEvents="none">{s.label}</text>
+              fontSize={theme.fontSize} fill={labelInside ? readableTextOn(s.color) : c.text} pointerEvents="none">{s.label}</text>
             {warn(s.warning, s.x - theme.fontSize - 2, s.y + s.h / 2 + theme.fontSize / 2 - 2)}
             {interactive && selected && s.handles.includes('resize-start') && (
               <rect data-handle="resize-start" x={s.x - HANDLE_W / 2} y={s.y} width={HANDLE_W} height={s.h} fill={c.selection}
@@ -107,16 +108,31 @@ export function SceneSvg({ scene, theme, selection, interactive, onPointerDownSh
       }
       case 'milestone': {
         const selected = sel.has(s.id);
+        const card = theme.milestoneStyle === 'card';
+        const labelText = card && s.icon ? `${s.icon}  ${s.label}` : s.label;
+        const labelW = labelText.length * theme.fontSize * 0.62 + 20;
         return (
           <g key={`ms-${s.id}`} data-id={s.id} data-kind="milestone" onPointerDown={down(s.id, 'body')}
             style={{ cursor: interactive && s.handles.includes('move-x') ? 'grab' : 'default' }}>
             {s.rangeX && (
               <path d={`M${s.rangeX[0]},${s.y + s.size * 0.75} v3 H${s.rangeX[1]} v-3`} fill="none" stroke={s.color} opacity={0.5} />
             )}
-            <path d={milestonePath(s.shape, s.x, s.y, s.size)} fill={s.color}
-              stroke={selected ? c.selection : s.estimated ? '#ffffff' : 'none'} strokeWidth={selected ? 2.5 : 1}
-              strokeDasharray={s.estimated && !selected ? '2 2' : undefined} />
-            <text x={s.x + s.size / 2 + 5} y={s.y + theme.fontSize / 2 - 2} fontSize={theme.fontSize} fill={c.text}>{s.label}</text>
+            {card ? (
+              <>
+                <rect x={s.x - s.size / 2} y={s.y - s.size / 2} width={s.size} height={s.size} rx={6} fill={s.color}
+                  stroke={selected ? c.selection : s.estimated ? s.color : 'none'} strokeWidth={selected ? 2.5 : 1.5}
+                  strokeDasharray={s.estimated && !selected ? '3 2' : undefined} strokeOpacity={s.estimated && !selected ? 0.6 : 1} />
+                <rect className="ms-card" x={s.x + s.size / 2 + 6} y={s.y - 12} width={labelW} height={24} rx={12} fill={theme.cardBackground} />
+                <text x={s.x + s.size / 2 + 16} y={s.y + theme.fontSize / 2 - 2} fontSize={theme.fontSize} fontWeight={600} fill={c.text}>{labelText}</text>
+              </>
+            ) : (
+              <>
+                <path d={milestonePath(s.shape, s.x, s.y, s.size)} fill={s.color}
+                  stroke={selected ? c.selection : s.estimated ? '#ffffff' : 'none'} strokeWidth={selected ? 2.5 : 1}
+                  strokeDasharray={s.estimated && !selected ? '2 2' : undefined} />
+                <text x={s.x + s.size / 2 + 5} y={s.y + theme.fontSize / 2 - 2} fontSize={theme.fontSize} fill={c.text}>{s.label}</text>
+              </>
+            )}
             {warn(s.warning, s.x - s.size - theme.fontSize, s.y + theme.fontSize / 2 - 2)}
           </g>
         );

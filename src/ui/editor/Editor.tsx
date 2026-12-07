@@ -13,7 +13,7 @@ import { downloadText, exportProjectJson, safeFileName } from '../../persistence
 import { cmd, CommandError, type Command } from '../../state/commands';
 import { useProjectStore } from '../../state/store';
 import { layoutGantt } from '../../view/gantt/layoutGantt';
-import { corporateTheme } from '../../view/themes/corporate';
+import { getTheme } from '../../view/themes';
 import { autoSnap, createTimeScale, fitToRange } from '../../view/timescale';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { CalendarDialog } from './CalendarDialog';
@@ -176,12 +176,13 @@ export default function Editor() {
   }, [store]);
 
   const today = todayISO();
+  const theme = getTheme(settings?.theme ?? 'corporate');
   const cal = useMemo(() => createWorkCalendar(project?.calendar ?? { weekendDays: [6, 0], holidaySet: 'vd', extraNonWorkingDays: [] }), [project?.calendar]);
   const range = useMemo(() => (project ? displayRange(project, today, extraDate) : { start: today, end: today }), [project, today, extraDate]);
   const ts = useMemo(() => (settings ? createTimeScale(range.start, settings.scale, settings.zoom) : null), [range.start, settings]);
   const baseLayout = useMemo(
-    () => (project && settings && ts ? layoutGantt(project, settings, ts, cal, corporateTheme, range, today) : null),
-    [project, settings, ts, cal, range, today],
+    () => (project && settings && ts ? layoutGantt(project, settings, ts, cal, theme, range, today) : null),
+    [project, settings, ts, cal, range, today, theme],
   );
   const snap = settings ? (settings.snap === 'auto' ? autoSnap(settings.scale) : settings.snap) : 'day';
 
@@ -210,8 +211,8 @@ export default function Editor() {
     let it: Item = preview.item;
     if (preview.targetGroupId !== undefined) it = { ...it, [key]: preview.targetGroupId ?? undefined } as Item;
     const p2 = { ...project, items: project.items.map(x => (x.id === it.id ? it : x)) };
-    return layoutGantt(p2, settings, ts, cal, corporateTheme, range, today);
-  }, [preview, project, settings, ts, cal, range, today, baseLayout]);
+    return layoutGantt(p2, settings, ts, cal, theme, range, today);
+  }, [preview, project, settings, ts, cal, range, today, baseLayout, theme]);
 
   // Actions.
   const selectedGroupOf = (axis: 'phaseId' | 'lotId'): ID | undefined => {
@@ -371,7 +372,7 @@ export default function Editor() {
         <div className="editor-main">
           <GanttCanvas
             layout={layout}
-            theme={corporateTheme}
+            theme={theme}
             selection={selection}
             onPointerDownShape={onPointerDown}
             onSelectRow={(itemId, groupId, isGroup) => store().select(itemId ? [itemId] : isGroup && groupId ? [groupId] : [])}

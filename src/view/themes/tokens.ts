@@ -12,4 +12,11 @@ export interface ThemeTokens {
     selection: string; laneAlt: string; groupLane: string; header: string;
   };
   phasePalette: string[];
+  /** Une couleur par phase (Moderne) ou une teinte unique (Corporate). */
+  colorByPhase: boolean;
+  /** Jalon en forme simple (losange…) ou en carte arrondie avec pictogramme. */
+  milestoneStyle: 'shape' | 'card';
+  laneStyle: 'stripes' | 'plain';
+  /** Arrière-plan des étiquettes de jalon (carte). */
+  cardBackground: string;
 }
