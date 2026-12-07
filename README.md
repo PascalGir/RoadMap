@@ -2,9 +2,9 @@
 
 Éditeur de roadmaps qui fonctionne entièrement dans le navigateur et se publie sur GitHub Pages. Aucun serveur, aucune clé d'API.
 
-**Version actuelle (plans 1 et 2)** : analyse d'un texte libre (compte rendu, planning) en phases, activités, jalons, dates, responsables, liens et dépendances explicites, avec grille de validation avant génération — sans jamais inventer de date ; réanalyse d'un texte pour compléter un projet existant (doublons signalés, fusion au choix) ; tableau de bord des projets, éditeur Gantt interactif (glisser, redimensionner, changer de phase ou de lot, panneau de propriétés, Annuler/Rétablir), durées en jours ouvrés avec le calendrier vaudois, dépendances fin → début, sauvegarde automatique, copies de secours, export/import JSON.
+**Version actuelle (phase 1 complète : plans 1, 2 et 3)** : trois vues sur les mêmes données — Gantt, Chronologie, Exécutive (comité de pilotage, 16:9) — en thème Corporate ou Moderne, comparables côte à côte ; export PNG / SVG fidèle à l'écran et impression ; analyse d'un texte libre (compte rendu, planning) en phases, activités, jalons, dates, responsables, liens et dépendances explicites, avec grille de validation avant génération — sans jamais inventer de date ; réanalyse d'un texte pour compléter un projet existant (doublons signalés, fusion au choix) ; tableau de bord des projets, éditeur Gantt interactif (glisser, redimensionner, changer de phase ou de lot, panneau de propriétés, Annuler/Rétablir), durées en jours ouvrés avec le calendrier vaudois, dépendances fin → début, sauvegarde automatique, copies de secours, export/import JSON.
 
-À venir (plan 3) : vues Chronologie et Exécutive, thème Moderne, exports SVG/PNG et impression.
+À venir (phase 2 du cahier des charges) : vues Par phases, Par lots et Stratégique, PDF multipage, dépendances avancées, plusieurs roadmaps par projet.
 
 ## Où sont mes données ?
 
@@ -46,3 +46,4 @@ Chaque push sur `main` lance `.github/workflows/deploy.yml` : lint, tests, build
 - Conception : `docs/superpowers/specs/2026-12-06-roadmap-studio-design.md`
 - Plan 1 : `docs/superpowers/plans/2026-12-07-plan1-socle-editeur-gantt.md`
 - Plan 2 : `docs/superpowers/plans/2026-12-07-plan2-analyse-validation.md`
+- Plan 3 : `docs/superpowers/plans/2026-12-07-plan3-vues-themes-exports.md`

@@ -140,3 +140,18 @@ fieldset.days { border: 1px solid var(--c-border); border-radius: var(--radius);
 .thumb-img { display: block; height: 220px; overflow: hidden; background: #fff; border: 1px solid var(--c-border); border-radius: 6px; }
 .thumb-img svg { width: 100%; height: auto; }
 .thumb-label { font-weight: 600; font-size: .9rem; }
+/* Impression de la vue courante (spec §10) */
+.print-header { display: none; }
+@media print {
+  @page { size: landscape; margin: 10mm; }
+  body { background: #fff; }
+  .editor { height: auto; display: block; }
+  .editor-head, .toolbar, .panel, .panel-open, .statusbar, .tray, .editor-message, .view-undated, .modal-backdrop { display: none !important; }
+  .print-header { display: block; font-size: 12pt; margin: 0 0 6mm; color: #1d2433; }
+  .editor-body, .editor-main, .view-canvas { display: block; overflow: visible; height: auto; }
+  .gantt { display: flex; min-height: 0; }
+  .gantt-labels { position: static; }
+  .gantt-scroll, .view-scroll { overflow: visible; padding: 0; }
+  .gantt-scroll svg, .view-scroll svg { width: 100% !important; height: auto !important; max-width: 100%; }
+  .gantt-label.is-selected { background: none; }
+}

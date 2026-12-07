@@ -356,6 +356,9 @@ export default function Editor() {
 
   return (
     <div className="editor">
+      <div className="print-header" aria-hidden="true">
+        <strong>{project.name}</strong> · {view === 'gantt' ? 'Gantt' : view === 'timeline' ? 'Chronologie' : 'Exécutive'} · imprimé le {new Date().toLocaleDateString('fr-CH')}
+      </div>
       <header className="editor-head">
         <Link to="/" onClick={e => {
           const st = autosaver.current?.state();
