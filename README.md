@@ -1,9 +1,26 @@
 # RoadMap Studio
 
-Éditeur de roadmaps (Gantt, chronologie, vue exécutive) qui fonctionne entièrement dans le navigateur et se publie sur GitHub Pages.
+Éditeur de roadmaps qui fonctionne entièrement dans le navigateur et se publie sur GitHub Pages. Aucun serveur, aucune clé d'API.
 
-- Conception : `docs/superpowers/specs/2026-12-06-roadmap-studio-design.md`
-- Cahier des charges : `docs/cahier-des-charges.md`
+**Version actuelle (plan 1)** : tableau de bord des projets, éditeur Gantt interactif (glisser, redimensionner, changer de phase ou de lot, panneau de propriétés, Annuler/Rétablir), durées en jours ouvrés avec le calendrier vaudois, dépendances fin → début, sauvegarde automatique, copies de secours, export/import JSON.
+
+À venir : analyse automatique d'un texte de projet (plan 2) ; vues Chronologie et Exécutive, thème Moderne, exports SVG/PNG et impression (plan 3).
+
+## Où sont mes données ?
+
+Les projets sont enregistrés **dans le navigateur, sur cet appareil** (IndexedDB). Ils ne quittent jamais votre poste.
+
+- Pour sauvegarder ou transférer un projet : bouton **Exporter** (tableau de bord) ou **Exporter JSON** (éditeur), puis **Importer** sur l'autre poste.
+- Une copie de secours est conservée à chaque ouverture d'un projet et toutes les 10 minutes de travail (10 dernières). Tableau de bord → **Restaurer une version**.
+- Vider les données du site dans le navigateur efface les projets : exportez-les avant.
+
+## Utilisation rapide
+
+- **Glisser** une barre : déplace l'activité en conservant sa durée en jours ouvrés. Maintenir **Alt** pour désactiver le calage.
+- **Poignées** aux extrémités d'une barre sélectionnée : modifier le début ou la fin.
+- **Glisser verticalement** : changer de phase ou de lot (selon « Regrouper »).
+- **Échap** annule un glisser en cours. **Ctrl+Z / Ctrl+Y** : annuler / rétablir. **Ctrl+D** : dupliquer. **Suppr** : supprimer.
+- Les éléments sans dates apparaissent dans **Non planifié** : glissez-les sur le calendrier.
 
 ## Développement
 
@@ -11,10 +28,20 @@
 npm install
 npm run dev        # http://localhost:5173/RoadMap/
 npm test           # tests unitaires (vitest)
+npm run lint
 npm run build && npm run test:e2e   # tests de bout en bout (Playwright)
 ```
 
+Si le téléchargement du navigateur de test est bloqué, Playwright peut utiliser un Chrome installé :
+`PW_CHROMIUM_PATH=/usr/bin/google-chrome npm run test:e2e`.
+
 ## Déploiement
 
-Chaque push sur `main` lance le workflow `.github/workflows/deploy.yml` (lint, tests, build, e2e, publication).
-Une seule fois : dans GitHub, *Settings → Pages → Build and deployment → Source* : **GitHub Actions**.
+Chaque push sur `main` lance `.github/workflows/deploy.yml` : lint, tests, build, tests e2e, puis publication sur GitHub Pages.
+À faire une seule fois dans GitHub : *Settings → Pages → Build and deployment → Source* : **GitHub Actions**.
+
+## Documents
+
+- Cahier des charges : `docs/cahier-des-charges.md`
+- Conception : `docs/superpowers/specs/2026-12-06-roadmap-studio-design.md`
+- Plan 1 : `docs/superpowers/plans/2026-12-07-plan1-socle-editeur-gantt.md`

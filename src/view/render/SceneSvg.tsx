@@ -116,7 +116,7 @@ export function SceneSvg({ scene, theme, selection, interactive, onPointerDownSh
             <path d={milestonePath(s.shape, s.x, s.y, s.size)} fill={s.color}
               stroke={selected ? c.selection : s.estimated ? '#ffffff' : 'none'} strokeWidth={selected ? 2.5 : 1}
               strokeDasharray={s.estimated && !selected ? '2 2' : undefined} />
-            <text x={s.x + s.size / 2 + 5} y={s.y + theme.fontSize / 2 - 2} fontSize={theme.fontSize} fill={c.text} pointerEvents="none">{s.label}</text>
+            <text x={s.x + s.size / 2 + 5} y={s.y + theme.fontSize / 2 - 2} fontSize={theme.fontSize} fill={c.text}>{s.label}</text>
             {warn(s.warning, s.x - s.size - theme.fontSize, s.y + theme.fontSize / 2 - 2)}
           </g>
         );
